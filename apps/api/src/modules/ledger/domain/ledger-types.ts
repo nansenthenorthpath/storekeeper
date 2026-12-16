@@ -53,6 +53,51 @@ export interface ApplyRequest {
   moves?: MoveLine[];
 }
 
+export interface ReserveRequest {
+  documentId: string;
+  warehouseId: string;
+  expiresAt: Date;
+  lines: OutboundLine[];
+}
+
+export interface ConsumeRequest {
+  documentId: string;
+  warehouseId: string;
+  kind: MovementKind;
+  category: MovementCategory;
+  now: Date;
+  lines: Array<{ ref: string; allocations: Array<{ cellId: string; lotId: string }> }>;
+}
+
+export interface ShipRequest {
+  documentId: string;
+  sourceWarehouseId: string;
+  targetWarehouseId: string;
+  lines: OutboundLine[];
+}
+
+export interface ReceivedLot {
+  index: number;
+  productId: string;
+  unit: Unit;
+  lotId: string;
+  cellId: string;
+  qty: Decimal;
+}
+
+export interface ReceiveRequest {
+  documentId: string;
+  warehouseId: string;
+  productIds: string[];
+  entries: ReceivedLot[];
+}
+
+export interface TransitLoss {
+  documentId: string;
+  warehouseId: string;
+  items: Array<{ productId: string; unit: Unit; lotId: string; qty: Decimal }>;
+}
+
 export interface ReversalBlocker {
   cellId: string;
   lotId: string;

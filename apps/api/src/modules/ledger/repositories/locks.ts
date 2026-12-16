@@ -1,6 +1,12 @@
 import { Prisma } from '@prisma/client';
 import type { Tx } from '../../../infra/database/prisma.service';
 
+export async function lockStockRowsIn(tx: Tx, scopes: ReadonlyArray<{ warehouseId: string; productIds: readonly string[] }>): Promise<void> {
+  const byWarehouse = new Map<string, string[]>();
+  for (const { warehouseId, productIds } of scopes) byWarehouse.set(warehouseId, [...(byWarehouse.get(warehouseId) ?? []), ...productIds]);
+  for (const warehouseId of [...byWarehouse.keys()].sort()) await lockStockRows(tx, warehouseId, byWarehouse.get(warehouseId)!);
+}
+
 export async function lockStockRows(tx: Tx, warehouseId: string, productIds: readonly string[]): Promise<void> {
   const sorted = [...new Set(productIds)].sort();
   for (const productId of sorted) {
