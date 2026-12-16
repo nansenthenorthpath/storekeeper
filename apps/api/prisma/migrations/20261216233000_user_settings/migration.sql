@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "expiry_emails" BOOLEAN NOT NULL DEFAULT true;

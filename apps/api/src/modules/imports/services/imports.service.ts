@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { AccessScope, assertWarehouse } from '../../../common/access-scope';
+import { AccessScope, assertWarehouse, warehouseFilter } from '../../../common/access-scope';
 import { badRequest, notFound } from '../../../common/errors/app-error';
 import { PrismaService } from '../../../infra/database/prisma.service';
 import { CatalogService } from '../../catalog';
 import { DocumentsService } from '../../documents';
 import { checkAgainstProduct } from '../domain/check-row';
-import type { CreateRowProductDto, ImportRowPage, ImportRowQuery, ImportView } from '../dto/imports.dto';
+import type { CreateRowProductDto, ImportListPage, ImportListQuery, ImportRowPage, ImportRowQuery, ImportView } from '../dto/imports.dto';
 import { ImportQueue } from './import-queue';
 
 @Injectable()
@@ -28,6 +28,26 @@ export class ImportsService {
     });
     await this.queue.add(job.id);
     return this.get(scope, job.id);
+  }
+
+  async list(scope: AccessScope, query: ImportListQuery): Promise<ImportListPage> {
+    const ids = warehouseFilter(scope);
+    const where = ids ? { warehouseId: { in: [...ids] } } : {};
+    const size = query.pageSize ?? 10;
+    const [total, jobs] = await Promise.all([
+      this.prisma.importJob.count({ where }),
+      this.prisma.importJob.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: ((query.page ?? 1) - 1) * size,
+        take: size,
+        select: { id: true, warehouseId: true, filename: true, status: true, createdAt: true, warehouse: { select: { name: true } }, document: { select: { id: true } } },
+      }),
+    ]);
+    return {
+      total,
+      items: jobs.map(({ document, warehouse, createdAt, ...job }) => ({ ...job, warehouse: warehouse.name, createdAt: createdAt.toISOString(), documentId: document?.id ?? null })),
+    };
   }
 
   async get(scope: AccessScope, id: string): Promise<ImportView> {

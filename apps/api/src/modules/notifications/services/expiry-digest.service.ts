@@ -35,7 +35,7 @@ export class ExpiryDigestService {
         const known = await tx.lotExpiryAnnouncement.findMany({ where: { warehouseId: warehouse.id, lotId: { in: lots.map((l) => l.lotId) } } });
         const fresh = lots.filter((l) => !known.some((k) => k.lotId === l.lotId));
         if (!fresh.length) return;
-        const managers = await findManagers(tx);
+        const managers = await findManagers(tx, { expiryEmails: true });
         if (!managers.length) return;
         await tx.emailLog.create({ data: { kind: KIND, warehouseId: warehouse.id, localDate } });
         await tx.lotExpiryAnnouncement.createMany({ data: fresh.map((l) => ({ warehouseId: warehouse.id, lotId: l.lotId })) });

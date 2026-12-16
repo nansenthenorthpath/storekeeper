@@ -17,6 +17,10 @@ export class ReportsService {
 
   async stockAt(query: ReportQuery, all = false): Promise<StockAtReport> {
     const at = query.at ? new Date(query.at) : new Date();
+    const like = `%${(query.q ?? '').replace(/[\\%_]/g, '\\$&')}%`;
+    const matching = query.q
+      ? Prisma.sql`WHERE pr.sku ILIKE ${like} OR pr.name ILIKE ${like} OR EXISTS (SELECT 1 FROM barcodes bc WHERE bc.product_id = pr.id AND bc.code = ${query.q})`
+      : Prisma.empty;
     const rows = await this.prisma.$queryRaw<Row[]>`
       WITH base AS (
         SELECT w.id AS warehouse_id, w.name AS warehouse, coalesce(k.at, '-infinity') AS since
@@ -39,7 +43,7 @@ export class ReportsService {
         HAVING coalesce(sum(qty) FILTER (WHERE NOT transit), 0) <> 0 OR coalesce(sum(qty) FILTER (WHERE transit), 0) <> 0
       ), page AS (
         SELECT s.*, count(*) OVER () AS total, sum(s.amount) OVER () AS total_amount
-        FROM sums s JOIN products pr ON pr.id = s.product_id
+        FROM sums s JOIN products pr ON pr.id = s.product_id ${matching}
         ORDER BY pr.sku, s.warehouse_id, s.lot_id ${paged(query, all)}
       )
       SELECT b.warehouse, pr.sku, pr.name, pr.unit::text AS unit, pr.id AS "productId",

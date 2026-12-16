@@ -12,6 +12,8 @@ import { usePageTitle } from '../../shared/lib/use-page-title';
 import { Pill } from '../../shared/ui/Pill';
 import { QueryState } from '../../shared/ui/QueryState';
 import { WarehouseSelect } from '../catalog';
+import { useMe } from '../auth';
+import { StockOnDate } from './StockOnDate';
 
 const STATUS_FILTERS = [
   { value: '', label: 'All' },
@@ -29,10 +31,14 @@ export function StockPage() {
   const [text, setText] = useState(params.get('q') ?? '');
   const q = useDebounced(text.trim(), 300);
   const [open, setOpen] = useState<string | null>(null);
+  const me = useMe();
+  const manager = me.data?.role === 'MANAGER';
+  const atText = manager ? (params.get('at') ?? '') : '';
+  const at = atText && !Number.isNaN(new Date(atText).getTime()) ? new Date(atText) : null;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const status = STATUS_FILTERS.find((f) => f.value === params.get('status'))?.value ?? '';
   const pageSize = pageSizeFrom(params.get('rows'));
-  const inPanel = [warehouseId, q].filter(Boolean).length;
+  const inPanel = [warehouseId, q, atText].filter(Boolean).length;
   const active = inPanel + (status ? 1 : 0);
   const clear = () => {
     setText('');
@@ -85,12 +91,18 @@ export function StockPage() {
             }}
           />
         </label>
+        {manager && (
+          <label className="field">On date<input type="datetime-local" value={atText} onChange={(e) => update({ at: e.target.value })} /></label>
+        )}
         {active > 0 && (
           <button type="button" className="btn btn-ghost filters-clear" onClick={clear}>
             Clear filters
           </button>
         )}
       </div>
+      {at ? (
+        <StockOnDate at={at} warehouseId={warehouseId} q={q} page={page} pageSize={pageSize} onPage={(next) => update({ page: String(next) })} onSize={(size) => update({ rows: String(size) })} />
+      ) : (
       <QueryState isLoading={stock.isLoading} error={stock.error} isEmpty={stock.data?.items.length === 0} emptyText={active ? 'No stock matches these filters.' : 'Stock will appear after the first posted receipt.'} onRetry={() => stock.refetch()}>
         <TableWrap label="Stock"><table className="cards stock-list">
           <thead>
@@ -156,6 +168,7 @@ export function StockPage() {
         </table></TableWrap>
         <Pager page={page} size={pageSize} total={stock.data?.total ?? 0} onPage={(next) => update({ page: String(next) })} onSize={(size) => update({ rows: String(size) })} />
       </QueryState>
+      )}
     </>
   );
 }

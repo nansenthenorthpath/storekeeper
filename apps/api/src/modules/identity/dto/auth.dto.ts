@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsString, MinLength } from 'class-validator';
 
 export class LoginDto {
   @ApiProperty({ example: 'keeper.kyiv@storekeeper.local' })
@@ -34,4 +34,8 @@ export class DemoAccount {
 
 export class DemoLoginDto {
   @ApiProperty() @IsEmail() email: string;
+}
+
+export class UserSettings {
+  @ApiProperty() @IsBoolean() expiryEmails: boolean;
 }

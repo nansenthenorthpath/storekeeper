@@ -39,6 +39,7 @@ import { TransferDetails } from './TransferDetails';
 import { canReceive, targetError } from './model/transfer';
 import { lineProblemText } from './model/line-problem';
 import { scanIntoLines } from './model/scan-line';
+import { flashLine } from '../../shared/lib/flash';
 import { LineRow } from './editor/LineRow';
 import { LinesBody, Reveal } from './editor/LinesBody';
 import { useLineRemoval } from './editor/use-line-removal';
@@ -173,6 +174,7 @@ function Editor({ editorKey, type, warehouseId: initialWarehouse, document, onRe
 
   const addProduct = (product: Product) => {
     const result = scanIntoLines(form.getValues('lines'), product);
+    flashLine(result.kind === 'increment' ? result.index : form.getValues('lines').length);
     if (result.kind === 'increment') {
       form.setValue(`lines.${result.index}.qty`, result.qty, { shouldDirty: true });
       setAnnouncement(`Added: ${product.name}, line ${result.index + 1}`);

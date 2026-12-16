@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { clearCount, loadCount, saveCount } from '../model/count-storage';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api-client/client';
 import { unitLabel } from '../../../shared/lib/quantity';
@@ -16,13 +17,15 @@ export function CountPage() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const toast = useToast();
-  const [lines, setLines] = useState<CountLine[]>([]);
+  const [lines, setLines] = useState<CountLine[]>(() => loadCount(id, cellId));
+  useEffect(() => saveCount(id, cellId, lines), [id, cellId, lines]);
   const [problem, setProblem] = useState<string | null>(null);
   usePageTitle('Count a cell');
   const claim = useQuery({ queryKey: ['inventory-claim', id, cellId], queryFn: () => claimCell(id, cellId), retry: false, staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false });
   const submit = useMutation({
     mutationFn: (body: Parameters<typeof submitCount>[2]) => submitCount(id, cellId, body),
     onSuccess: async () => {
+      clearCount(id, cellId);
       toast({ message: `Count saved for ${claim.data?.code}` });
       await client.invalidateQueries({ queryKey: inventoryKeys.all });
       navigate(`/inventory/${id}`, { replace: true });

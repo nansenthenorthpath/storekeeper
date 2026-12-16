@@ -115,6 +115,66 @@
         ]
       }
     },
+    "/api/auth/me/settings": {
+      "get": {
+        "operationId": "AuthController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSettings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      },
+      "patch": {
+        "operationId": "AuthController_updateSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSettings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/me": {
       "get": {
         "operationId": "AuthController_me",
@@ -1985,6 +2045,15 @@
             }
           },
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "SKU, name or barcode (stock-at only)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "at",
             "required": false,
             "in": "query",
@@ -2067,6 +2136,15 @@
             "name": "warehouseId",
             "required": false,
             "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "SKU, name or barcode (stock-at only)",
             "schema": {
               "type": "string"
             }
@@ -2159,6 +2237,15 @@
             }
           },
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "SKU, name or barcode (stock-at only)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "at",
             "required": false,
             "in": "query",
@@ -2241,6 +2328,15 @@
             "name": "warehouseId",
             "required": false,
             "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "SKU, name or barcode (stock-at only)",
             "schema": {
               "type": "string"
             }
@@ -2333,6 +2429,15 @@
             }
           },
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "SKU, name or barcode (stock-at only)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "at",
             "required": false,
             "in": "query",
@@ -2408,6 +2513,15 @@
             "name": "warehouseId",
             "required": false,
             "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "SKU, name or barcode (stock-at only)",
             "schema": {
               "type": "string"
             }
@@ -2493,6 +2607,15 @@
             }
           },
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "SKU, name or barcode (stock-at only)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "at",
             "required": false,
             "in": "query",
@@ -2568,6 +2691,15 @@
             "name": "warehouseId",
             "required": false,
             "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "SKU, name or barcode (stock-at only)",
             "schema": {
               "type": "string"
             }
@@ -2817,6 +2949,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ImportView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "imports"
+        ]
+      },
+      "get": {
+        "operationId": "ImportsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportListPage"
                 }
               }
             }
@@ -3232,6 +3405,17 @@
         },
         "required": [
           "email"
+        ]
+      },
+      "UserSettings": {
+        "type": "object",
+        "properties": {
+          "expiryEmails": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expiryEmails"
         ]
       },
       "CreateUserDto": {
@@ -5387,6 +5571,66 @@
           "invalid",
           "error",
           "documentId"
+        ]
+      },
+      "ImportSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "warehouseId": {
+            "type": "string"
+          },
+          "warehouse": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UPLOADED",
+              "PARSING",
+              "READY",
+              "FAILED"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "warehouseId",
+          "warehouse",
+          "filename",
+          "status",
+          "createdAt",
+          "documentId"
+        ]
+      },
+      "ImportListPage": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportSummary"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "items"
         ]
       },
       "ImportRowView": {

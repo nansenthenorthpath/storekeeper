@@ -2,7 +2,7 @@
 
 Warehouse stock accounting with document posting, lots and expiry (FEFO), per-warehouse access and an append-only movement ledger. NestJS + PostgreSQL + React. The design is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Status: delivery steps 0–7 of the plan (§17). See "What is not done yet".
+Status: all delivery steps of the plan (§17) are done. See "What is not done yet" for the known limits.
 
 ## Run it
 
@@ -47,7 +47,9 @@ pnpm test:e2e   # API against real PostgreSQL and Redis in Testcontainers
 pnpm lint && pnpm arch && pnpm typecheck
 ```
 
-Mandatory tests from the brief that exist so far: 1 (parallel shipments), 2 (reservation blocks and is released automatically, e2e), 3 (FEFO, unit), 4 (refused reversal, e2e), 5 (transfer received short, e2e), 7 (expiry by time zone incl. DST, unit) and 9 (rapid scans). The end-to-end suite includes the brief's test 1: 20 parallel shipments of 200 against 2,000 on hand give exactly 10 successes, 10 `INSUFFICIENT_STOCK` and a balance of zero. Removing the row lock in `ledger/repositories/locks.ts` makes it fail. Test 9 (ten rapid scans, none lost or doubled) is a component test in the web app.
+All nine mandatory tests from the brief exist: 1 parallel shipments, 2 reservation blocks and expires, 3 FEFO, 4 refused reversal, 5 transfer received short, 6 inventory with movements during the count, 7 expiry by time zone including DST, 8 stock as of a past moment, 9 ten rapid scans. Test 1 runs 20 parallel shipments of 200 against 2,000 on hand and gets exactly 10 successes, 10 `INSUFFICIENT_STOCK` and a balance of zero; removing the row lock in `ledger/repositories/locks.ts` makes it fail.
+
+Browser tests run against the real Docker stack on desktop and phone viewports: `pnpm --filter @storekeeper/web test:ui`.
 
 ## How correctness is ensured
 
@@ -62,14 +64,66 @@ Mandatory tests from the brief that exist so far: 1 (parallel shipments), 2 (res
 - **Exact numbers.** Quantities are `numeric(14,3)` and travel as decimal strings. Floats are banned by lint.
 - **Boundaries.** Modules import each other only through `index.ts`, following an allowed graph enforced by `eslint-plugin-boundaries`, plus a cycle check in CI (`pnpm arch`).
 
+## Database schema
+
+The main tables. Columns, constraints and triggers are in `apps/api/prisma/schema.prisma` and `apps/api/prisma/migrations/`.
+
+```mermaid
+erDiagram
+  warehouses ||--o{ cells : has
+  warehouses ||--o{ documents : owns
+  warehouses ||--o{ warehouse_assignments : ""
+  users ||--o{ warehouse_assignments : ""
+  users ||--o{ documents : writes
+  users ||--o{ notifications : receives
+  products ||--o{ barcodes : has
+  products ||--o{ lots : has
+  documents ||--o{ document_lines : contains
+  document_lines ||--o{ line_allocations : "picked as"
+  documents ||--o{ stock_movements : produces
+  cells ||--o{ stock_movements : ""
+  lots ||--o{ stock_movements : ""
+  cells ||--o{ stock_balances : ""
+  lots ||--o{ stock_balances : ""
+  warehouses ||--o{ warehouse_product_stock : ""
+  products ||--o{ warehouse_product_stock : ""
+  warehouses ||--o{ inventories : ""
+  inventories ||--o{ inventory_cells : covers
+  inventory_cells ||--o{ count_attempts : ""
+  count_attempts ||--o{ count_lines : ""
+  warehouses ||--o{ checkpoint_marks : ""
+  checkpoint_marks ||--o{ balance_checkpoints : ""
+  checkpoint_marks ||--o{ turnover_monthly : ""
+  warehouses ||--o{ import_jobs : ""
+  import_jobs ||--o{ import_rows : ""
+  import_jobs |o--o| documents : "becomes"
+```
+
+`stock_movements` is the history and the source of truth. `stock_balances` and `warehouse_product_stock` are maintained from it by triggers. `outbox` holds events written in the same transaction as the change that caused them.
+
+## Inventory without stopping the warehouse
+
+A manager starts an inventory for a warehouse, some zones or individual cells. A storekeeper claims one cell at a time and counts it blind. Work in the rest of the warehouse, and in that cell, continues.
+
+- The count is compared with the book balance at the moment it is submitted, under a lock on the cell. If goods moved in or out of the cell while it was being counted, the count is rejected and the cell is counted again.
+- The difference is stored, not the counted number. On completion it is applied on top of whatever the balance is by then, so shipments made after the cell was counted are not undone.
+- A manager can ask another storekeeper for a recount, pick which count to trust, or briefly hold a busy cell so it can be counted in peace.
+- Completing posts one adjustment document in the same transaction that closes the inventory.
+
+The alternatives and their costs are in [ADR 006](docs/adr/006-counting-without-stopping-work.md).
+
+## Stock on a date, and why it is built this way
+
+Movements are stamped with server time when a document is posted and there is no back-dating. That gives two properties: stock at any past moment is exactly the sum of movements up to that moment, and a month that has ended can never change. So each closed month is summed once into a checkpoint, and a report reads one checkpoint plus less than a month of movements, however long the history gets. If a checkpoint is missing the query falls back to raw movements: slower, never wrong. See [ADR 007](docs/adr/007-monthly-report-checkpoints.md).
+
 ## Repository layout
 
 ```
-apps/api      NestJS API: src/modules/{identity,catalog,ledger,documents}, infra, common, prisma/
-apps/web      React SPA: src/features/{auth,admin,catalog,stock,documents}, shared, app
+apps/api      NestJS API and worker: src/modules/{identity,catalog,ledger,documents,inventory,reporting,reconciliation,notifications,imports}, infra, common, prisma/
+apps/web      React SPA: src/features/{auth,admin,catalog,stock,documents,inventory,reports,imports,home,settings}, shared, app
 docker/       Dockerfiles and nginx config
 scripts/      dev runner and architecture check
-docs/         contributing guide, visual style system (STYLE.md), per-page checklist (PAGE-BASELINE.md)
+docs/         decision records (adr/), contributing guide, visual style system (STYLE.md), per-page checklist (PAGE-BASELINE.md)
 ```
 
 ## Background jobs
@@ -105,7 +159,14 @@ pnpm --filter @storekeeper/api bench:reports
 
 ## What is not done yet
 
-Step 8 of the plan (polish), and production hardening. From the style guide, the highlight animations for an accepted scan and for a stock change are still to do.
+- **Production hardening.** No HTTPS termination, backups, monitoring or alerting, and the Compose file uses development secrets and demo sign-in.
+- **The interface is English only.** The brief asked for Ukrainian; this was changed by decision during the build.
+- **Blind counting is partial.** A storekeeper does not see the quantity in a cell under count, but can still see the product's total for the warehouse.
+- **The million-movement history is a separate command** (`db:seed:history`, about 30 s) so that the normal first start stays fast.
+- **Very large drafts.** A 10,000-row import becomes one draft correctly, but the editor has only been tuned and tested up to 500 lines.
+- **Autosave edge cases.** If the response to a save is lost, the editor can show a conflict that is not real, and a lost response to the very first save can leave a duplicate draft.
+- **Write-off limit is per document.** Several write-offs under 10,000 UAH bypass approval; a cumulative limit needs a product decision.
+- **From the style guide,** the highlight when a stock quantity changes on refetch is not implemented.
 
 ## Contributing
 

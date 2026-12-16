@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/me/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AuthController_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AuthController_updateSettings"];
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -859,7 +875,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["ImportsController_list"];
         put?: never;
         post: operations["ImportsController_upload"];
         delete?: never;
@@ -994,6 +1010,9 @@ export interface components {
         };
         DemoLoginDto: {
             email: string;
+        };
+        UserSettings: {
+            expiryEmails: boolean;
         };
         CreateUserDto: {
             email: string;
@@ -1540,6 +1559,20 @@ export interface components {
             error: string | null;
             documentId: string | null;
         };
+        ImportSummary: {
+            id: string;
+            warehouseId: string;
+            warehouse: string;
+            filename: string;
+            /** @enum {string} */
+            status: "UPLOADED" | "PARSING" | "READY" | "FAILED";
+            createdAt: string;
+            documentId: string | null;
+        };
+        ImportListPage: {
+            total: number;
+            items: components["schemas"]["ImportSummary"][];
+        };
         ImportRowView: {
             rowNumber: number;
             sku: string;
@@ -1687,6 +1720,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+        };
+    };
+    AuthController_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSettings"];
+                };
+            };
+        };
+    };
+    AuthController_updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSettings"];
                 };
             };
         };
@@ -2727,6 +2802,8 @@ export interface operations {
         parameters: {
             query?: {
                 warehouseId?: string;
+                /** @description SKU, name or barcode (stock-at only) */
+                q?: string;
                 /** @description ISO instant, defaults to now */
                 at?: string;
                 from?: string;
@@ -2756,6 +2833,8 @@ export interface operations {
         parameters: {
             query?: {
                 warehouseId?: string;
+                /** @description SKU, name or barcode (stock-at only) */
+                q?: string;
                 /** @description ISO instant, defaults to now */
                 at?: string;
                 from?: string;
@@ -2785,6 +2864,8 @@ export interface operations {
         parameters: {
             query?: {
                 warehouseId?: string;
+                /** @description SKU, name or barcode (stock-at only) */
+                q?: string;
                 /** @description ISO instant, defaults to now */
                 at?: string;
                 from?: string;
@@ -2814,6 +2895,8 @@ export interface operations {
         parameters: {
             query?: {
                 warehouseId?: string;
+                /** @description SKU, name or barcode (stock-at only) */
+                q?: string;
                 /** @description ISO instant, defaults to now */
                 at?: string;
                 from?: string;
@@ -2843,6 +2926,8 @@ export interface operations {
         parameters: {
             query?: {
                 warehouseId?: string;
+                /** @description SKU, name or barcode (stock-at only) */
+                q?: string;
                 /** @description ISO instant, defaults to now */
                 at?: string;
                 from?: string;
@@ -2870,6 +2955,8 @@ export interface operations {
         parameters: {
             query?: {
                 warehouseId?: string;
+                /** @description SKU, name or barcode (stock-at only) */
+                q?: string;
                 /** @description ISO instant, defaults to now */
                 at?: string;
                 from?: string;
@@ -2897,6 +2984,8 @@ export interface operations {
         parameters: {
             query?: {
                 warehouseId?: string;
+                /** @description SKU, name or barcode (stock-at only) */
+                q?: string;
                 /** @description ISO instant, defaults to now */
                 at?: string;
                 from?: string;
@@ -2924,6 +3013,8 @@ export interface operations {
         parameters: {
             query?: {
                 warehouseId?: string;
+                /** @description SKU, name or barcode (stock-at only) */
+                q?: string;
                 /** @description ISO instant, defaults to now */
                 at?: string;
                 from?: string;
@@ -3043,6 +3134,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnreadView"];
+                };
+            };
+        };
+    };
+    ImportsController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportListPage"];
                 };
             };
         };

@@ -18,15 +18,15 @@ Status: **have** = already in the app, **now** = added with step 2, **step N** =
 | 8 | Language switch | not planned | the interface is English only, by decision on 2026-12-16; the brief asked for Ukrainian |
 | 9 | Localised formats | have | dates and numbers through `en-GB` |
 | 10 | Theme and surface | have | "Вигляд" menu in the top bar, system theme by default |
-| 11 | Global keyboard shortcuts | step 8 | must not interfere with scanner input |
+| 11 | Global keyboard shortcuts | have | must not interfere with scanner input |
 | 12 | Command palette | skip | product search and document filters cover the need; revisit on user demand |
-| 13 | Shortcut sheet | step 8 | with 11 |
+| 13 | Shortcut sheet | have | with 11 |
 | 14 | Toasts | have | transient messages; failures that must be fixed stay as banners |
 | 15 | Offline banner | now | |
 | 16 | Notifications and unread badge | step 7 | brief rule 12 |
 | 17 | Not found and forbidden inside the shell | have | wrong URL renders in the shell; a 403 renders as a translated error |
 | 18 | Reduced motion and transparency | have | `base.css`, `glass.css` |
-| 19 | Settings page | step 8 | |
+| 19 | Settings page | have | |
 
 ## Every page
 
@@ -74,7 +74,7 @@ Status: **have** = already in the app, **now** = added with step 2, **step N** =
 | 44 | 429 and 5xx messages, retry for reads only | now | TanStack Query retries queries, never mutations |
 | 45 | Leave-page guard for unsaved edits | now | document editor |
 | 46 | Draft autosave | step 4 | server-side draft autosave from the brief replaces a `localStorage` copy |
-| 47 | Version and support info | step 8 | |
+| 47 | Version and support info | have | |
 
 ## Definition of done for a new page
 

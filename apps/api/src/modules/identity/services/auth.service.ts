@@ -1,3 +1,4 @@
+import type { UserSettings } from '../dto/auth.dto';
 import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { verify } from 'argon2';
@@ -56,6 +57,16 @@ export class AuthService {
     const valid = await verify(user?.passwordHash ?? DUMMY_HASH, password).catch(() => false);
     if (!user || !valid) throw new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is wrong');
     return { accessToken: await this.jwt.signAsync({ sub: user.id }), user: toProfile(user) };
+  }
+
+  async settings(userId: string): Promise<UserSettings> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { expiryEmails: true } });
+    if (!user) throw notFound('User');
+    return user;
+  }
+
+  async updateSettings(userId: string, dto: UserSettings): Promise<UserSettings> {
+    return this.prisma.user.update({ where: { id: userId }, data: { expiryEmails: dto.expiryEmails }, select: { expiryEmails: true } });
   }
 
   async profile(userId: string): Promise<UserProfile> {
