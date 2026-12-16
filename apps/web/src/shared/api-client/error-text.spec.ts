@@ -17,6 +17,20 @@ describe('errorText', () => {
     expect(errorText(new ApiError(401, 'INVALID_CREDENTIALS', 'Wrong email or password'))).toBe('Невірний email або пароль.');
   });
 
+  it.each([
+    ['RESERVATION_EXPIRED', 'Строк резерву минув. Оновіть сторінку і зарезервуйте товар знову.'],
+    ['TARGET_WAREHOUSE_REQUIRED', 'Оберіть склад призначення.'],
+    ['SAME_WAREHOUSE', 'Склад призначення має відрізнятися від складу відправлення.'],
+    ['LOTS_NOT_COUNTED', 'Вкажіть фактичну кількість для кожної відправленої партії. Оновіть сторінку.'],
+  ])('translates %s', (code, text) => {
+    expect(errorText(new ApiError(409, code, 'x'))).toBe(text);
+  });
+
+  it('names the action that failed when lines are in the way', () => {
+    const error = new ApiError(409, 'INSUFFICIENT_STOCK', 'x', { lines: [{ code: 'INSUFFICIENT_STOCK', message: '' }] });
+    expect(errorText(error, 'Товар не зарезервовано')).toBe('Товар не зарезервовано: помилки в 1 рядку. Виправте позначені рядки.');
+  });
+
   it('explains rate limiting and a server that is down, whatever the body says', () => {
     expect(errorText(new ApiError(429, 'HTTP_ERROR', 'Too Many Requests'))).toBe('Забагато запитів. Зачекайте хвилину і спробуйте ще.');
     expect(errorText(new ApiError(502, 'HTTP_ERROR', 'Bad Gateway'))).toBe('Сервер тимчасово недоступний. Спробуйте ще раз.');
