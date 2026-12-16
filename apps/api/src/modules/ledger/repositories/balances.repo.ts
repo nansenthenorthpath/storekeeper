@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { Decimal } from 'decimal.js';
+import { conflict } from '../../../common/errors/app-error';
 import type { Tx } from '../../../infra/database/prisma.service';
 import type { Candidate } from '../domain/fefo';
 
@@ -24,6 +25,7 @@ export async function findCandidates(tx: Tx, warehouseId: string, productId: str
       AND b.product_id = ${productId}::uuid
       AND b.qty > b.reserved
       AND c.kind = 'STORAGE'
+      AND NOT EXISTS (SELECT 1 FROM cell_count_holds h WHERE h.cell_id = c.id AND h.expires_at > clock_timestamp())
     FOR SHARE OF c`;
   return rows.map((row) => ({
     cellId: row.cell_id,
@@ -44,6 +46,10 @@ export async function lockCells(tx: Tx, cellIds: readonly string[]): Promise<Map
     WHERE id IN (${Prisma.join(sorted.map((id) => Prisma.sql`${id}::uuid`))})
     ORDER BY id
     FOR SHARE`;
+  const held = await tx.$queryRaw<Array<{ id: string; code: string }>>`
+    SELECT c.id, c.code FROM cell_count_holds h JOIN cells c ON c.id = h.cell_id
+    WHERE h.expires_at > clock_timestamp() AND h.cell_id IN (${Prisma.join(sorted.map((id) => Prisma.sql`${id}::uuid`))})`;
+  if (held.length) throw conflict('CELL_ON_COUNT_HOLD', `Cell ${held.map((c) => c.code).join(', ')} is frozen for a stock count. Try again in a few minutes`);
   return new Map(rows.map((row) => [row.id, row.is_blocked]));
 }
 

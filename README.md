@@ -2,7 +2,7 @@
 
 Warehouse stock accounting with document posting, lots and expiry (FEFO), per-warehouse access and an append-only movement ledger. NestJS + PostgreSQL + React. The design is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Status: delivery steps 0–4 of the plan (§17). See "What is not done yet".
+Status: delivery steps 0–5 of the plan (§17). See "What is not done yet".
 
 ## Run it
 
@@ -74,7 +74,7 @@ docs/         contributing guide, visual style system (STYLE.md), per-page check
 
 ## What is not done yet
 
-Steps 5–8 of the plan: inventory counting with count holds, reports and CSV, imports, notifications, and the 1M-movement seed with benchmarks. From the style guide, the highlight animations for an accepted scan and for a stock change are still to do.
+Steps 6–8 of the plan: reports and CSV, imports, notifications, and the 1M-movement seed with benchmarks. From the style guide, the highlight animations for an accepted scan and for a stock change are still to do.
 
 ## Contributing
 

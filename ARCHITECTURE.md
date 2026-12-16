@@ -557,6 +557,8 @@ A crashed job restarts from the last committed batch: rows are upserted by `(imp
 
 The relay dispatches through the `EventHandler` registry (§6.3): modules register handlers for event types in `app/`, and `infra/outbox` imports none of them.
 
+**As built in step 5:** inventory progress events are emitted straight after commit, without the outbox or the Redis adapter. Losing one costs nothing (the client refetches on reconnect). Both arrive with notifications in step 7, where an event must not be lost.
+
 **Outbox** exists because a low-stock alert must not be lost if the process dies right after commit, and must not be sent if the posting rolls back. Publishing to Redis directly after commit was rejected for the first reason.
 
 **Real time.** After relay, events go through Socket.IO with the Redis adapter. Rooms: `warehouse:<id>`, `inventory:<id>`, `user:<id>`. Room joins are authorised by the `RoomAuthorizer` registered for the room prefix, and `identity` drops sockets through `RealtimeSessions` when assignments change; `infra/realtime` imports neither `identity` nor `inventory`. Payloads carry ids only, no quantities; clients invalidate the matching TanStack Query keys and refetch through the normal, scoped REST endpoints. On reconnect the client invalidates everything visible.
@@ -713,6 +715,7 @@ Steps 0 and 1 map to these branches:
 | #10 | `feat/10-reservations-transfers` | step 3: reservations with automatic release, transfers, discrepancy acts, worker |
 | #11 | `feat/11-style-system` | step 4, first half: style system and Liquid Glass pass, themes, branding, phone layout, English-only interface, list filters and row limits, browser UI tests |
 | #12 | `feat/12-document-ui` | step 4, second half: draft autosave with stale-version handling, cell picker with stock per cell, undo for a removed line, virtualised 500-line editor |
+| #13 | `feat/13-inventory` | step 5: inventories, blind counting, recounts, count holds, adjustment posting, live progress |
 
 ## 18. Frontend notes for the hard requirements
 

@@ -65,6 +65,18 @@ enum MovementCategory {
   INTERNAL
 }
 
+enum InventoryStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum InventoryCellStatus {
+  PENDING
+  COUNTED
+  EXCLUDED
+}
+
 model User {
   id           String                @id @default(uuid()) @db.Uuid
   email        String                @unique
@@ -78,6 +90,12 @@ model User {
 
   shipped  Document[] @relation("shipper")
   received Document[] @relation("receiver")
+
+  inventoriesCreated Inventory[]     @relation("inventoryCreator")
+  inventoriesClosed  Inventory[]     @relation("inventoryCloser")
+  claims             InventoryCell[]
+  countAttempts      CountAttempt[]
+  countHolds         CellCountHold[]
 
   @@map("users")
 }
@@ -102,6 +120,7 @@ model Warehouse {
   documents   Document[]              @relation("source")
   incoming    Document[]              @relation("target")
   productRows WarehouseProductStock[]
+  inventories Inventory[]
 
   @@map("warehouses")
 }
@@ -118,6 +137,8 @@ model Cell {
   balances    StockBalance[]
   lines       DocumentLine[]  @relation("lineCell")
   targetLines DocumentLine[]  @relation("lineTarget")
+  inventories InventoryCell[]
+  countHold   CellCountHold?
 
   @@unique([warehouseId, code])
   @@unique([id, warehouseId])
@@ -145,6 +166,7 @@ model Product {
   movements     StockMovement[]
   balances      StockBalance[]
   warehouseRows WarehouseProductStock[]
+  countLines    CountLine[]
 
   @@unique([id, unit])
   @@map("products")
@@ -172,6 +194,7 @@ model Lot {
   movements  StockMovement[]
   balances   StockBalance[]
   lines      DocumentLine[]
+  countLines CountLine[]
 
   @@unique([id, productId])
   @@map("lots")
@@ -214,6 +237,7 @@ model Document {
   lines             DocumentLine[]
   movements         StockMovement[]
   reservations      Reservation[]
+  inventory         Inventory?
 
   @@unique([type, warehouseId, year, number])
   @@index([warehouseId, createdAt(sort: Desc), id(sort: Desc)])
@@ -335,4 +359,86 @@ model Reservation {
 
   @@index([expiresAt])
   @@map("reservations")
+}
+
+model Inventory {
+  id                   String          @id @default(uuid()) @db.Uuid
+  warehouseId          String          @map("warehouse_id") @db.Uuid
+  status               InventoryStatus @default(ACTIVE)
+  createdBy            String          @map("created_by") @db.Uuid
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  closedBy             String?         @map("closed_by") @db.Uuid
+  closedAt             DateTime?       @map("closed_at") @db.Timestamptz(6)
+  adjustmentDocumentId String?         @unique @map("adjustment_document_id") @db.Uuid
+  warehouse            Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  creator              User            @relation("inventoryCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  closer               User?           @relation("inventoryCloser", fields: [closedBy], references: [id], onDelete: Restrict)
+  adjustment           Document?       @relation(fields: [adjustmentDocumentId], references: [id], onDelete: Restrict)
+  cells                InventoryCell[]
+
+  @@index([warehouseId, createdAt])
+  @@map("inventories")
+}
+
+model InventoryCell {
+  inventoryId     String              @map("inventory_id") @db.Uuid
+  cellId          String              @map("cell_id") @db.Uuid
+  warehouseId     String              @map("warehouse_id") @db.Uuid
+  status          InventoryCellStatus @default(PENDING)
+  active          Boolean             @default(true)
+  counterId       String?             @map("counter_id") @db.Uuid
+  claimedAt       DateTime?           @map("claimed_at") @db.Timestamptz(6)
+  leaseExpiresAt  DateTime?           @map("lease_expires_at") @db.Timestamptz(6)
+  chosenAttemptId String?             @map("chosen_attempt_id") @db.Uuid
+  inventory       Inventory           @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  cell            Cell                @relation(fields: [cellId, warehouseId], references: [id, warehouseId], onDelete: Restrict)
+  counter         User?               @relation(fields: [counterId], references: [id], onDelete: Restrict)
+  chosenAttempt   CountAttempt?       @relation("chosen", fields: [chosenAttemptId], references: [id], onDelete: Restrict)
+  attempts        CountAttempt[]      @relation("attempts")
+
+  @@id([inventoryId, cellId])
+  @@map("inventory_cells")
+}
+
+model CountAttempt {
+  id          String          @id @default(uuid()) @db.Uuid
+  inventoryId String          @map("inventory_id") @db.Uuid
+  cellId      String          @map("cell_id") @db.Uuid
+  counterId   String          @map("counter_id") @db.Uuid
+  submittedAt DateTime        @default(dbgenerated("clock_timestamp()")) @map("submitted_at") @db.Timestamptz(6)
+  scopedCell  InventoryCell   @relation("attempts", fields: [inventoryId, cellId], references: [inventoryId, cellId], onDelete: Restrict)
+  counter     User            @relation(fields: [counterId], references: [id], onDelete: Restrict)
+  chosenFor   InventoryCell[] @relation("chosen")
+  lines       CountLine[]
+
+  @@unique([inventoryId, cellId, counterId])
+  @@map("count_attempts")
+}
+
+model CountLine {
+  id           String       @id @default(uuid()) @db.Uuid
+  attemptId    String       @map("attempt_id") @db.Uuid
+  productId    String       @map("product_id") @db.Uuid
+  unit         Unit
+  lotId        String?      @map("lot_id") @db.Uuid
+  lotNumber    String?      @map("lot_number")
+  counted      Decimal      @db.Decimal(14, 3)
+  bookAtSubmit Decimal      @map("book_at_submit") @db.Decimal(14, 3)
+  attempt      CountAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  product      Product      @relation(fields: [productId, unit], references: [id, unit], onDelete: Restrict)
+  lot          Lot?         @relation(fields: [lotId, productId], references: [id, productId], onDelete: Restrict)
+
+  @@index([attemptId])
+  @@map("count_lines")
+}
+
+model CellCountHold {
+  cellId      String   @id @map("cell_id") @db.Uuid
+  inventoryId String   @map("inventory_id") @db.Uuid
+  placedBy    String   @map("placed_by") @db.Uuid
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+  cell        Cell     @relation(fields: [cellId], references: [id], onDelete: Restrict)
+  placer      User     @relation(fields: [placedBy], references: [id], onDelete: Restrict)
+
+  @@map("cell_count_holds")
 }

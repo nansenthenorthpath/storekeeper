@@ -6,9 +6,11 @@ import { AuthGuard } from '../common/guards/auth.guard';
 import { ConfigModule } from '../config/config.module';
 import { Env } from '../config/env';
 import { DatabaseModule } from '../infra/database/database.module';
+import { RealtimeModule } from '../infra/realtime/realtime.module';
 import { CatalogModule } from '../modules/catalog';
 import { DocumentsModule } from '../modules/documents';
 import { IdentityModule } from '../modules/identity';
+import { InventoryModule } from '../modules/inventory';
 import { LedgerModule } from '../modules/ledger';
 import { HealthController } from './health.controller';
 
@@ -20,12 +22,14 @@ export class AppModule {
       imports: [
         ConfigModule.register(env),
         DatabaseModule,
+        RealtimeModule,
         JwtModule.register({ global: true, secret: env.JWT_SECRET, signOptions: { expiresIn: env.JWT_EXPIRES_IN as never } }),
         ThrottlerModule.forRoot([{ ttl: 60_000, limit: env.LOGIN_RATE_LIMIT }]),
         IdentityModule,
         CatalogModule,
         LedgerModule,
         DocumentsModule,
+        InventoryModule,
       ],
       controllers: [HealthController],
       providers: [{ provide: APP_GUARD, useClass: AuthGuard }],

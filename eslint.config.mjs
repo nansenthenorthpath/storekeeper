@@ -8,6 +8,7 @@ const moduleDeps = {
   catalog: [],
   ledger: ['catalog'],
   documents: ['catalog', 'ledger'],
+  inventory: ['catalog', 'ledger', 'documents'],
 };
 
 const apiModuleRules = Object.entries(moduleDeps).map(([name, deps]) => ({

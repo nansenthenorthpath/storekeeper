@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import { AllExceptionsFilter } from '../common/errors/all-exceptions.filter';
 import { createValidationPipe } from '../common/validation';
 import { loadEnv } from '../config/env';
+import { SocketRealtime } from '../infra/realtime/realtime.module';
 import { AppModule } from './app.module';
 
 export function buildOpenApi(app: INestApplication): OpenAPIObject {
@@ -28,5 +29,6 @@ export async function createApp(): Promise<INestApplication> {
   app.useGlobalFilters(new AllExceptionsFilter());
   app.enableShutdownHooks();
   SwaggerModule.setup('api/docs', app, buildOpenApi(app));
+  app.get(SocketRealtime).attach();
   return app;
 }
