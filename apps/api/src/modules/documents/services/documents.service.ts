@@ -20,7 +20,12 @@ import {
 } from '../dto/document.dto';
 import { nextNumber } from '../repositories/documents.repo';
 
-const summaryInclude = { author: { select: { name: true } }, _count: { select: { lines: true } } } as const;
+const summaryInclude = {
+  author: { select: { name: true } },
+  approver: { select: { name: true } },
+  canceller: { select: { name: true } },
+  _count: { select: { lines: true } },
+} as const;
 type SummaryRow = Prisma.DocumentGetPayload<{ include: typeof summaryInclude }>;
 
 const isoDate = (value: Date) => value.toISOString().slice(0, 10);
@@ -38,6 +43,13 @@ function toSummary(row: SummaryRow): DocumentSummary {
     authorId: row.authorId,
     authorName: row.author.name,
     comment: row.comment,
+    reason: row.reason,
+    reviewNote: row.reviewNote,
+    approvedByName: row.approver?.name ?? null,
+    approvedAt: row.approvedAt?.toISOString() ?? null,
+    cancelReason: row.cancelReason,
+    cancelledByName: row.canceller?.name ?? null,
+    cancelledAt: row.cancelledAt?.toISOString() ?? null,
     version: row.version,
     createdAt: row.createdAt.toISOString(),
     postedAt: row.postedAt?.toISOString() ?? null,
@@ -62,6 +74,8 @@ export class DocumentsService {
 
   async create(scope: AccessScope, dto: CreateDocumentDto): Promise<DocumentView> {
     assertWarehouse(scope, dto.warehouseId);
+    const reason = dto.reason?.trim() || null;
+    if (dto.type === 'WRITE_OFF' && !reason) throw badRequest('REASON_REQUIRED', 'A write-off needs a reason');
     const warehouse = await this.catalog.getWarehouse(dto.warehouseId);
     const lines = await this.validateLines(dto.type, dto.warehouseId, dto.lines);
     const now = this.clock.now();
@@ -77,9 +91,10 @@ export class DocumentsService {
           date: new Date(`${localDate(now, warehouse.timeZone)}T00:00:00Z`),
           authorId: scope.userId,
           comment: dto.comment,
+          reason,
         },
       });
-      await this.insertLines(tx, doc.id, lines);
+      await this.insertLines(tx, doc.id, dto.type, lines);
       return doc.id;
     });
     return this.get(scope, id);
@@ -88,16 +103,17 @@ export class DocumentsService {
   async update(scope: AccessScope, id: string, dto: UpdateDocumentDto): Promise<DocumentView> {
     const doc = await this.header(scope, id);
     if (doc.status !== 'DRAFT') throw conflict('NOT_A_DRAFT', 'Only a draft can be edited');
+    if (doc.type === 'WRITE_OFF' && dto.reason !== undefined && !dto.reason.trim()) throw badRequest('REASON_REQUIRED', 'A write-off needs a reason');
     const lines = dto.lines ? await this.validateLines(doc.type, doc.warehouseId, dto.lines) : undefined;
     await this.prisma.transaction(async (tx) => {
       const { count } = await tx.document.updateMany({
         where: { id, version: dto.version, status: 'DRAFT' },
-        data: { comment: dto.comment, version: { increment: 1 } },
+        data: { comment: dto.comment, reason: dto.reason?.trim(), version: { increment: 1 } },
       });
       if (count === 0) throw conflict('STALE_VERSION', 'The document was changed by someone else; reload it');
       if (lines) {
         await tx.documentLine.deleteMany({ where: { documentId: id } });
-        await this.insertLines(tx, id, lines);
+        await this.insertLines(tx, id, doc.type, lines);
       }
     });
     return this.get(scope, id);
@@ -128,7 +144,7 @@ export class DocumentsService {
     const allocations = row.lines.flatMap((l) => l.allocations);
     const [products, cells, lots] = await Promise.all([
       this.catalog.productsByIds([...new Set(row.lines.map((l) => l.productId))]),
-      this.catalog.cellsByIds([...new Set([...row.lines.map((l) => l.cellId), ...allocations.map((a) => a.cellId)].filter(Boolean) as string[])]),
+      this.catalog.cellsByIds([...new Set([...row.lines.flatMap((l) => [l.cellId, l.targetCellId]), ...allocations.map((a) => a.cellId)].filter(Boolean) as string[])]),
       this.ledger.lotsByIds(this.prisma, [...new Set([...row.lines.map((l) => l.lotId), ...allocations.map((a) => a.lotId)].filter(Boolean) as string[])]),
     ]);
     const product = new Map(products.map((p) => [p.id, p]));
@@ -149,6 +165,8 @@ export class DocumentsService {
           isBatch: p?.isBatch ?? false,
           cellId: line.cellId,
           cellCode: line.cellId ? (cell.get(line.cellId)?.code ?? null) : null,
+          targetCellId: line.targetCellId,
+          targetCellCode: line.targetCellId ? (cell.get(line.targetCellId)?.code ?? null) : null,
           lotId: line.lotId,
           lotNumber: l?.number ?? line.lotNumber,
           expiresOn: l?.expiresOn ? isoDate(l.expiresOn) : line.expiresOn ? isoDate(line.expiresOn) : null,
@@ -214,7 +232,7 @@ export class DocumentsService {
     const issues: LineIssue[] = [];
     const [products, cells, lots] = await Promise.all([
       this.catalog.productsByIds([...new Set(lines.map((l) => l.productId))]),
-      this.catalog.cellsByIds([...new Set(lines.map((l) => l.cellId).filter(Boolean) as string[])]),
+      this.catalog.cellsByIds([...new Set(lines.flatMap((l) => [l.cellId, l.targetCellId]).filter(Boolean) as string[])]),
       this.ledger.lotsByIds(this.prisma, [...new Set(lines.map((l) => l.lotId).filter(Boolean) as string[])]),
     ]);
     const product = new Map(products.map((p) => [p.id, p]));
@@ -231,6 +249,14 @@ export class DocumentsService {
         if (!c || c.warehouseId !== warehouseId || c.kind !== 'STORAGE') issue('CELL_NOT_IN_WAREHOUSE', 'Cell is not a storage cell of this warehouse');
       } else if (type === 'RECEIPT') {
         issue('CELL_REQUIRED', 'Choose the cell the goods go into');
+      } else if (type === 'CELL_MOVE') {
+        issue('CELL_REQUIRED', 'Choose the cell the goods come from');
+      }
+      if (type === 'CELL_MOVE') {
+        const target = line.targetCellId ? cell.get(line.targetCellId) : undefined;
+        if (!line.targetCellId) issue('TARGET_CELL_REQUIRED', 'Choose the cell the goods go into');
+        else if (!target || target.warehouseId !== warehouseId || target.kind !== 'STORAGE') issue('CELL_NOT_IN_WAREHOUSE', 'Cell is not a storage cell of this warehouse');
+        else if (line.targetCellId === line.cellId) issue('SAME_CELL', 'Source and target cell are the same');
       }
       if (line.lotId) {
         const l = lot.get(line.lotId);
@@ -242,7 +268,7 @@ export class DocumentsService {
     return result;
   }
 
-  private async insertLines(tx: Tx, documentId: string, lines: Array<DocumentLineInput & { unit: 'PCS' | 'KG' }>): Promise<void> {
+  private async insertLines(tx: Tx, documentId: string, type: DocumentType, lines: Array<DocumentLineInput & { unit: 'PCS' | 'KG' }>): Promise<void> {
     if (!lines.length) return;
     await tx.documentLine.createMany({
       data: lines.map((line, position) => ({
@@ -251,6 +277,7 @@ export class DocumentsService {
         productId: line.productId,
         unit: line.unit,
         cellId: line.cellId ?? null,
+        targetCellId: type === 'CELL_MOVE' ? (line.targetCellId ?? null) : null,
         lotId: line.lotId ?? null,
         lotNumber: line.lotNumber?.trim() || null,
         expiresOn: line.expiresOn ? new Date(`${line.expiresOn}T00:00:00Z`) : null,

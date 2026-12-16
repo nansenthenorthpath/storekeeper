@@ -1047,6 +1047,166 @@
           "documents"
         ]
       }
+    },
+    "/api/documents/{id}/submit": {
+      "post": {
+        "operationId": "DocumentsController_submit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{id}/approve": {
+      "post": {
+        "operationId": "DocumentsController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{id}/reject": {
+      "post": {
+        "operationId": "DocumentsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectDocumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{id}/reverse": {
+      "post": {
+        "operationId": "DocumentsController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseDocumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
     }
   },
   "info": {
@@ -1507,6 +1667,12 @@
           },
           "available": {
             "type": "string"
+          },
+          "cellBlocked": {
+            "type": "boolean"
+          },
+          "expired": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1519,7 +1685,9 @@
           "implicit",
           "qty",
           "reserved",
-          "available"
+          "available",
+          "cellBlocked",
+          "expired"
         ]
       },
       "StockItemView": {
@@ -1559,6 +1727,16 @@
           "available": {
             "type": "string"
           },
+          "usable": {
+            "type": "string",
+            "description": "Available now: not reserved, not expired, not in a blocked cell"
+          },
+          "blocked": {
+            "type": "string"
+          },
+          "expired": {
+            "type": "string"
+          },
           "inTransit": {
             "type": "string"
           },
@@ -1583,6 +1761,9 @@
           "onHand",
           "reserved",
           "available",
+          "usable",
+          "blocked",
+          "expired",
           "inTransit",
           "minQty",
           "lots"
@@ -1669,6 +1850,35 @@
             "type": "string",
             "nullable": true
           },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "reviewNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why a manager sent the document back to draft"
+          },
+          "approvedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "approvedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "nullable": true
+          },
           "version": {
             "type": "number"
           },
@@ -1695,6 +1905,13 @@
           "authorId",
           "authorName",
           "comment",
+          "reason",
+          "reviewNote",
+          "approvedByName",
+          "approvedAt",
+          "cancelReason",
+          "cancelledByName",
+          "cancelledAt",
           "version",
           "createdAt",
           "postedAt",
@@ -1792,6 +2009,14 @@
             "type": "string",
             "nullable": true
           },
+          "targetCellId": {
+            "type": "string",
+            "nullable": true
+          },
+          "targetCellCode": {
+            "type": "string",
+            "nullable": true
+          },
           "lotId": {
             "type": "string",
             "nullable": true
@@ -1827,6 +2052,8 @@
           "isBatch",
           "cellId",
           "cellCode",
+          "targetCellId",
+          "targetCellCode",
           "lotId",
           "lotNumber",
           "expiresOn",
@@ -1890,6 +2117,35 @@
             "type": "string",
             "nullable": true
           },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "reviewNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why a manager sent the document back to draft"
+          },
+          "approvedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "approvedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "nullable": true
+          },
           "version": {
             "type": "number"
           },
@@ -1922,6 +2178,13 @@
           "authorId",
           "authorName",
           "comment",
+          "reason",
+          "reviewNote",
+          "approvedByName",
+          "approvedAt",
+          "cancelReason",
+          "cancelledByName",
+          "cancelledAt",
           "version",
           "createdAt",
           "postedAt",
@@ -1936,6 +2199,10 @@
             "type": "string"
           },
           "cellId": {
+            "type": "string",
+            "nullable": true
+          },
+          "targetCellId": {
             "type": "string",
             "nullable": true
           },
@@ -1976,7 +2243,9 @@
             "type": "string",
             "enum": [
               "RECEIPT",
-              "SHIPMENT"
+              "SHIPMENT",
+              "CELL_MOVE",
+              "WRITE_OFF"
             ]
           },
           "warehouseId": {
@@ -1984,6 +2253,10 @@
           },
           "comment": {
             "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Required for a write-off"
           },
           "lines": {
             "type": "array",
@@ -2007,6 +2280,9 @@
           "comment": {
             "type": "string"
           },
+          "reason": {
+            "type": "string"
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -2016,6 +2292,28 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "RejectDocumentDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
+      "ReverseDocumentDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ]
       }
     }
