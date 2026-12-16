@@ -1,0 +1,316 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x", "linux-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STOREKEEPER
+  MANAGER
+  ADMIN
+}
+
+enum Unit {
+  PCS
+  KG
+}
+
+enum CellKind {
+  STORAGE
+  TRANSIT
+}
+
+enum DocumentType {
+  RECEIPT
+  SHIPMENT
+  CELL_MOVE
+  TRANSFER
+  WRITE_OFF
+  ADJUSTMENT
+  DISCREPANCY
+}
+
+enum DocumentStatus {
+  DRAFT
+  RESERVED
+  PENDING_APPROVAL
+  IN_TRANSIT
+  POSTED
+  CANCELLED
+}
+
+enum MovementKind {
+  RECEIPT
+  SHIPMENT
+  CELL_MOVE
+  TRANSFER_SHIP
+  TRANSFER_RECEIVE
+  WRITE_OFF
+  ADJUSTMENT
+  DISCREPANCY
+  REVERSAL
+}
+
+enum MovementCategory {
+  RECEIPT
+  SHIPMENT
+  WRITE_OFF
+  TRANSFER_IN
+  TRANSFER_OUT
+  ADJUSTMENT
+  INTERNAL
+}
+
+model User {
+  id           String                @id @default(uuid()) @db.Uuid
+  email        String                @unique
+  name         String
+  passwordHash String                @map("password_hash")
+  role         Role
+  assignments  WarehouseAssignment[]
+  documents    Document[]
+
+  @@map("users")
+}
+
+model WarehouseAssignment {
+  userId      String    @map("user_id") @db.Uuid
+  warehouseId String    @map("warehouse_id") @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, warehouseId])
+  @@map("warehouse_assignments")
+}
+
+model Warehouse {
+  id          String                  @id @default(uuid()) @db.Uuid
+  name        String                  @unique
+  address     String
+  timeZone    String                  @map("time_zone")
+  cells       Cell[]
+  assignments WarehouseAssignment[]
+  documents   Document[]              @relation("source")
+  incoming    Document[]              @relation("target")
+  productRows WarehouseProductStock[]
+
+  @@map("warehouses")
+}
+
+model Cell {
+  id          String          @id @default(uuid()) @db.Uuid
+  warehouseId String          @map("warehouse_id") @db.Uuid
+  code        String
+  zone        String
+  kind        CellKind        @default(STORAGE)
+  isBlocked   Boolean         @default(false) @map("is_blocked")
+  warehouse   Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  movements   StockMovement[]
+  balances    StockBalance[]
+
+  @@unique([warehouseId, code])
+  @@unique([id, warehouseId])
+  @@map("cells")
+}
+
+model Supplier {
+  id   String @id @default(uuid()) @db.Uuid
+  code String @unique
+  name String
+  lots Lot[]
+
+  @@map("suppliers")
+}
+
+model Product {
+  id            String                  @id @default(uuid()) @db.Uuid
+  sku           String                  @unique
+  name          String
+  unit          Unit
+  isBatch       Boolean                 @default(false) @map("is_batch")
+  barcodes      Barcode[]
+  lots          Lot[]
+  lines         DocumentLine[]
+  movements     StockMovement[]
+  balances      StockBalance[]
+  warehouseRows WarehouseProductStock[]
+
+  @@unique([id, unit])
+  @@map("products")
+}
+
+model Barcode {
+  code      String  @id
+  productId String  @map("product_id") @db.Uuid
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("barcodes")
+}
+
+model Lot {
+  id         String          @id @default(uuid()) @db.Uuid
+  productId  String          @map("product_id") @db.Uuid
+  number     String
+  expiresOn  DateTime?       @map("expires_on") @db.Date
+  unitCost   Decimal         @map("unit_cost") @db.Decimal(14, 2)
+  supplierId String?         @map("supplier_id") @db.Uuid
+  isImplicit Boolean         @default(false) @map("is_implicit")
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  product    Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  supplier   Supplier?       @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  movements  StockMovement[]
+  balances   StockBalance[]
+  lines      DocumentLine[]
+
+  @@unique([id, productId])
+  @@map("lots")
+}
+
+model Document {
+  id                String          @id @default(uuid()) @db.Uuid
+  type              DocumentType
+  status            DocumentStatus  @default(DRAFT)
+  warehouseId       String          @map("warehouse_id") @db.Uuid
+  targetWarehouseId String?         @map("target_warehouse_id") @db.Uuid
+  year              Int
+  number            Int
+  date              DateTime        @db.Date
+  authorId          String          @map("author_id") @db.Uuid
+  approvedBy        String?         @map("approved_by") @db.Uuid
+  reason            String?
+  cancelReason      String?         @map("cancel_reason")
+  comment           String?
+  parentId          String?         @map("parent_id") @db.Uuid
+  version           Int             @default(1)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  postedAt          DateTime?       @map("posted_at") @db.Timestamptz(6)
+  warehouse         Warehouse       @relation("source", fields: [warehouseId], references: [id], onDelete: Restrict)
+  targetWarehouse   Warehouse?      @relation("target", fields: [targetWarehouseId], references: [id], onDelete: Restrict)
+  author            User            @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  parent            Document?       @relation("children", fields: [parentId], references: [id], onDelete: Restrict)
+  children          Document[]      @relation("children")
+  lines             DocumentLine[]
+  movements         StockMovement[]
+  reservations      Reservation[]
+
+  @@unique([type, warehouseId, year, number])
+  @@index([warehouseId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("documents")
+}
+
+model DocumentLine {
+  id          String           @id @default(uuid()) @db.Uuid
+  documentId  String           @map("document_id") @db.Uuid
+  position    Int
+  productId   String           @map("product_id") @db.Uuid
+  unit        Unit
+  cellId      String?          @map("cell_id") @db.Uuid
+  lotId       String?          @map("lot_id") @db.Uuid
+  lotNumber   String?          @map("lot_number")
+  expiresOn   DateTime?        @map("expires_on") @db.Date
+  qty         Decimal          @db.Decimal(14, 3)
+  price       Decimal          @db.Decimal(14, 2)
+  document    Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  product     Product          @relation(fields: [productId, unit], references: [id, unit], onDelete: Restrict)
+  lot         Lot?             @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  allocations LineAllocation[]
+
+  @@index([documentId])
+  @@map("document_lines")
+}
+
+model LineAllocation {
+  id     String       @id @default(uuid()) @db.Uuid
+  lineId String       @map("line_id") @db.Uuid
+  cellId String       @map("cell_id") @db.Uuid
+  lotId  String       @map("lot_id") @db.Uuid
+  qty    Decimal      @db.Decimal(14, 3)
+  auto   Boolean
+  line   DocumentLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+
+  @@index([lineId])
+  @@map("line_allocations")
+}
+
+model DocumentCounter {
+  type        DocumentType
+  warehouseId String       @map("warehouse_id") @db.Uuid
+  year        Int
+  last        Int
+
+  @@id([type, warehouseId, year])
+  @@map("document_counters")
+}
+
+model StockMovement {
+  id          BigInt           @id @default(autoincrement())
+  documentId  String           @map("document_id") @db.Uuid
+  kind        MovementKind
+  category    MovementCategory
+  warehouseId String           @map("warehouse_id") @db.Uuid
+  cellId      String           @map("cell_id") @db.Uuid
+  productId   String           @map("product_id") @db.Uuid
+  unit        Unit
+  lotId       String           @map("lot_id") @db.Uuid
+  qty         Decimal          @db.Decimal(14, 3)
+  amount      Decimal          @db.Decimal(20, 5)
+  occurredAt  DateTime         @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  document    Document         @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  cell        Cell             @relation(fields: [cellId, warehouseId], references: [id, warehouseId], onDelete: Restrict)
+  product     Product          @relation(fields: [productId, unit], references: [id, unit], onDelete: Restrict)
+  lot         Lot              @relation(fields: [lotId], references: [id], onDelete: Restrict)
+
+  @@index([warehouseId, occurredAt])
+  @@index([cellId, occurredAt])
+  @@map("stock_movements")
+}
+
+model StockBalance {
+  cellId       String        @map("cell_id") @db.Uuid
+  productId    String        @map("product_id") @db.Uuid
+  lotId        String        @map("lot_id") @db.Uuid
+  warehouseId  String        @map("warehouse_id") @db.Uuid
+  unit         Unit
+  qty          Decimal       @default(0) @db.Decimal(14, 3)
+  reserved     Decimal       @default(0) @db.Decimal(14, 3)
+  cell         Cell          @relation(fields: [cellId, warehouseId], references: [id, warehouseId], onDelete: Restrict)
+  product      Product       @relation(fields: [productId, unit], references: [id, unit], onDelete: Restrict)
+  lot          Lot           @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  reservations Reservation[]
+
+  @@id([cellId, productId, lotId])
+  @@index([warehouseId, productId])
+  @@map("stock_balances")
+}
+
+model WarehouseProductStock {
+  warehouseId String    @map("warehouse_id") @db.Uuid
+  productId   String    @map("product_id") @db.Uuid
+  onHand      Decimal   @default(0) @map("on_hand") @db.Decimal(14, 3)
+  minQty      Decimal   @default(0) @map("min_qty") @db.Decimal(14, 3)
+  belowMin    Boolean   @default(false) @map("below_min")
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@id([warehouseId, productId])
+  @@map("warehouse_product_stock")
+}
+
+model Reservation {
+  id         String       @id @default(uuid()) @db.Uuid
+  documentId String       @map("document_id") @db.Uuid
+  cellId     String       @map("cell_id") @db.Uuid
+  productId  String       @map("product_id") @db.Uuid
+  lotId      String       @map("lot_id") @db.Uuid
+  qty        Decimal      @db.Decimal(14, 3)
+  expiresAt  DateTime     @map("expires_at") @db.Timestamptz(6)
+  document   Document     @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  balance    StockBalance @relation(fields: [cellId, productId, lotId], references: [cellId, productId, lotId], onDelete: Restrict)
+
+  @@index([expiresAt])
+  @@map("reservations")
+}
