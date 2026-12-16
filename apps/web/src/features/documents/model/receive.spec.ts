@@ -44,21 +44,21 @@ describe('receiveRowErrors', () => {
   });
 
   it('requires a cell when something arrived', () => {
-    expect(check('1', '')).toEqual({ cellId: 'Оберіть комірку' });
+    expect(check('1', '')).toEqual({ cellId: 'Choose a cell' });
   });
 
   it('rejects more than shipped', () => {
-    expect(check('10,001', 'c', 'KG')).toEqual({ qty: 'Не більше, ніж відправлено' });
+    expect(check('10,001', 'c', 'KG')).toEqual({ qty: 'No more than was shipped' });
   });
 
   it('rejects fractional pieces and too precise kilograms', () => {
-    expect(check('1.5')).toEqual({ qty: 'Для штук — лише цілі числа' });
-    expect(check('1.2345', 'c', 'KG')).toEqual({ qty: 'Для кілограмів — до 3 знаків після коми' });
+    expect(check('1.5')).toEqual({ qty: 'Pieces must be whole numbers' });
+    expect(check('1.2345', 'c', 'KG')).toEqual({ qty: 'Kilograms: up to 3 decimal places' });
   });
 
   it('rejects a non-number', () => {
-    expect(check('')).toEqual({ qty: 'Введіть число' });
-    expect(check('-2')).toEqual({ qty: 'Введіть число' });
+    expect(check('')).toEqual({ qty: 'Enter a number' });
+    expect(check('-2')).toEqual({ qty: 'Enter a number' });
   });
 });
 
