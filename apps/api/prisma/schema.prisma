@@ -83,6 +83,7 @@ model User {
   name         String
   passwordHash String                @map("password_hash")
   role         Role
+  expiryEmails Boolean               @default(true) @map("expiry_emails")
   assignments  WarehouseAssignment[]
   documents    Document[]            @relation("author")
   approved     Document[]            @relation("approver")
