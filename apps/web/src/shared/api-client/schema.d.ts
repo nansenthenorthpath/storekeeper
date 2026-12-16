@@ -616,6 +616,10 @@ export interface components {
             expired: string;
             inTransit: string;
             minQty: string;
+            /** @description Kept by the ledger trigger; clients never recompute it */
+            belowMin: boolean;
+            /** @description Time zone of the warehouse, for expiry display */
+            timeZone: string;
             lots: components["schemas"]["StockLotView"][];
         };
         StockPage: {
@@ -1289,6 +1293,7 @@ export interface operations {
                 warehouseId?: string;
                 productId?: string;
                 q?: string;
+                status?: "low" | "out";
                 page?: number;
                 pageSize?: number;
             };
