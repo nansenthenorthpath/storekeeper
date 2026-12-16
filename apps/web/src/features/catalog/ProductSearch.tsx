@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useToast } from '../../shared/ui/Toast';
 import { ApiError } from '../../shared/api-client/client';
 import { createScanQueue } from '../../shared/lib/scanner/scan-queue';
 import { useDebounced } from '../../shared/lib/use-debounced';
@@ -18,10 +19,11 @@ async function resolveCode(code: string): Promise<Product | null> {
   }
 }
 
-export function ProductSearch({ onPick, placeholder = 'Пошук: назва, артикул або штрихкод + Enter' }: Props) {
+export function ProductSearch({ onPick, placeholder = 'Search by name, SKU or barcode + Enter' }: Props) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
+  const input = useRef<HTMLInputElement>(null);
   const q = useDebounced(text.trim());
   const results = useProducts(q, 10);
   const onPickRef = useRef(onPick);
@@ -32,16 +34,17 @@ export function ProductSearch({ onPick, placeholder = 'Пошук: назва, �
       createScanQueue<Product>({
         resolve: resolveCode,
         apply: (product) => onPickRef.current(product),
-        onUnknown: (code) => setNotice(`Невідомий штрихкод: ${code}`),
+        onUnknown: (code) => {
+          toast({ message: `Unknown barcode: ${code}`, tone: 'danger' });
+          const field = input.current;
+          if (!field) return;
+          field.classList.remove('shake');
+          void field.offsetWidth;
+          field.classList.add('shake');
+        },
       }),
-    [],
+    [toast],
   );
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 6000);
-    return () => clearTimeout(timer);
-  }, [notice]);
 
   const pick = (product: Product) => {
     onPickRef.current(product);
@@ -52,9 +55,10 @@ export function ProductSearch({ onPick, placeholder = 'Пошук: назва, �
   return (
     <div className="search">
       <input
+        ref={input}
         value={text}
         placeholder={placeholder}
-        aria-label="Пошук товару"
+        aria-label="Product search"
         onChange={(e) => {
           setText(e.target.value);
           setOpen(true);
@@ -70,16 +74,7 @@ export function ProductSearch({ onPick, placeholder = 'Пошук: назва, �
           setOpen(false);
           queue.push(code);
         }}
-        style={{ width: '100%' }}
       />
-      {notice && (
-        <div className="banner banner-error" role="status" style={{ marginTop: '0.4rem', marginBottom: 0 }}>
-          {notice}{' '}
-          <button type="button" className="btn-link" onClick={() => setNotice(null)}>
-            Закрити
-          </button>
-        </div>
-      )}
       {open && text.trim() && results.data && results.data.length > 0 && (
         <ul>
           {results.data.map((product) => (
@@ -87,8 +82,8 @@ export function ProductSearch({ onPick, placeholder = 'Пошук: назва, �
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(product)}>
                 <span className="mono">{product.sku}</span> · {product.name}{' '}
                 <span className="hint">
-                  {product.unit === 'KG' ? 'кг' : 'шт'}
-                  {product.isBatch ? ' · партійний' : ''}
+                  {product.unit === 'KG' ? 'kg' : 'pcs'}
+                  {product.isBatch ? ' · lot tracked' : ''}
                 </span>
               </button>
             </li>

@@ -14,14 +14,14 @@ export function TargetWarehouseField({ sourceId, value, onChange, document, disa
   const warehouses = useDestinationWarehouses();
   return (
     <label className="field">
-      На склад
+      To warehouse
       {document ? (
         <select value={document.targetWarehouseId ?? ''} disabled>
           <option value={document.targetWarehouseId ?? ''}>{document.targetWarehouseName ?? '—'}</option>
         </select>
       ) : (
         <select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-invalid={Boolean(error)}>
-          <option value="">Оберіть склад</option>
+          <option value="">Choose a warehouse</option>
           {warehouses.data?.filter((w) => w.id !== sourceId).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
       )}

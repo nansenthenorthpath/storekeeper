@@ -24,7 +24,7 @@ export function ReservationActions({ document }: { document: DocumentView }) {
     <div className="panel" style={{ marginTop: '1rem' }}>
       {problems.length ? (
         <div className="banner banner-error" role="alert">
-          Провести не можна. Заважають рядки:
+          Cannot post. These lines are in the way:
           <ul>
             {problems.map((problem, i) => {
               const line = document.lines.find((l) => l.id === problem.lineId);
@@ -42,11 +42,11 @@ export function ReservationActions({ document }: { document: DocumentView }) {
       )}
       <div className="row">
         <span className="hint">
-          {document.reservedUntil ? `Товар заброньовано до ${new Date(document.reservedUntil).toLocaleString('uk-UA')}` : 'Товар заброньовано'}
+          {document.reservedUntil ? `Stock is reserved until ${new Date(document.reservedUntil).toLocaleString('en-GB')}` : 'Stock is reserved'}
         </span>
         <span className="spacer" />
-        <button className="btn" onClick={() => action.mutate('release')} disabled={action.isPending}>Зняти резерв</button>
-        <button className="btn btn-primary" onClick={() => action.mutate('post')} disabled={action.isPending}>Провести</button>
+        <button className="btn" onClick={() => action.mutate('release')} disabled={action.isPending}>Release reservation</button>
+        <button className="btn btn-primary" onClick={() => action.mutate('post')} disabled={action.isPending}>Post</button>
       </div>
     </div>
   );

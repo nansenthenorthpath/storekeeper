@@ -8,10 +8,10 @@ export function RouteError() {
   }, [error]);
   return (
     <div className="state" role="alert">
-      <h1>Щось пішло не так</h1>
-      <p>Сторінку не вдалося показати. Дані на сервері не постраждали.</p>
+      <h1>Something went wrong</h1>
+      <p>This page could not be shown. Data on the server is safe.</p>
       <button className="btn btn-primary" onClick={() => window.location.reload()}>
-        Перезавантажити
+        Reload
       </button>
     </div>
   );

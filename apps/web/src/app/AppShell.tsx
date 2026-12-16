@@ -1,10 +1,29 @@
+import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { motion } from 'motion/react';
 import { NavLink, Outlet } from 'react-router-dom';
+import { Brand } from '../shared/ui/Brand';
+import { Glass } from '../shared/ui/Glass';
+import { DirectoryIcon, DocumentsIcon, StockIcon } from '../shared/ui/icons';
+import { springs } from '../shared/ui/motion';
 import { session } from '../shared/lib/session';
-import { useMe } from '../features/auth';
+import { AccountMenu, useMe } from '../features/auth';
+import { AppearanceMenu } from '../shared/ui/AppearanceMenu';
 import { OfflineBanner } from '../shared/ui/OfflineBanner';
 
-const ROLE_LABEL = { STOREKEEPER: 'комірник', MANAGER: 'менеджер', ADMIN: 'адміністратор' } as const;
+function Tab({ to, label, icon }: { to: string; label: string; icon: ReactNode }) {
+  return (
+    <NavLink to={to}>
+      {({ isActive }) => (
+        <>
+          {isActive && <motion.span className="nav-thumb" layoutId="nav-thumb" transition={springs.snappy} aria-hidden="true" />}
+          <span className="nav-icon">{icon}</span>
+          <span className="nav-label">{label}</span>
+        </>
+      )}
+    </NavLink>
+  );
+}
 
 export function AppShell() {
   const me = useMe();
@@ -12,26 +31,30 @@ export function AppShell() {
   const role = me.data?.role;
   return (
     <div className="shell">
-      <a className="skip-link" href="#main">Перейти до вмісту</a>
+      <a className="skip-link" href="#main">Skip to content</a>
       <header className="topbar">
-        <span className="brand">STOREKEEPER</span>
-        <nav>
-          {role !== 'ADMIN' && <NavLink to="/documents">Документи</NavLink>}
-          <NavLink to="/stock">Залишки</NavLink>
-          {role === 'ADMIN' && <NavLink to="/admin">Довідники</NavLink>}
+        <Glass strong className="topbar-material" aria-hidden="true" />
+        <Brand />
+        <nav aria-label="Main">
+          <Glass strong className="nav-material" aria-hidden="true" />
+          {role !== 'ADMIN' && <Tab to="/documents" label="Documents" icon={<DocumentsIcon size={22} />} />}
+          <Tab to="/stock" label="Stock" icon={<StockIcon size={22} />} />
+          {role === 'ADMIN' && <Tab to="/admin" label="Directory" icon={<DirectoryIcon size={22} />} />}
         </nav>
-        <span className="who">
-          {me.data?.name} · {role ? ROLE_LABEL[role] : ''}
-        </span>
-        <button
-          className="btn btn-small"
-          onClick={() => {
-            session.clear();
-            client.clear();
-          }}
-        >
-          Вийти
-        </button>
+        <div className="topbar-end">
+          <AppearanceMenu />
+          {me.data && (
+            <AccountMenu
+              name={me.data.name}
+              email={me.data.email}
+              role={me.data.role}
+              onSignOut={() => {
+                session.clear();
+                client.clear();
+              }}
+            />
+          )}
+        </div>
       </header>
       <main id="main" tabIndex={-1}>
         <OfflineBanner />

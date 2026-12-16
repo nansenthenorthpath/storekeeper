@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api, call, Schemas } from '../../shared/api-client/client';
+import { text } from '../../shared/i18n/text';
 
 export type DocumentView = Schemas['DocumentView'];
 export type DocumentSummary = Schemas['DocumentSummary'];
@@ -17,34 +18,27 @@ export interface DocumentFilters {
 
 export const documentKeys = {
   all: ['documents'] as const,
-  list: (filters: DocumentFilters) => ['documents', 'list', filters] as const,
+  list: (filters: DocumentFilters & { limit?: number }) => ['documents', 'list', filters] as const,
   one: (id: string) => ['documents', 'one', id] as const,
 };
 
 export const TYPE_LABEL: Record<DocumentType, string> = {
-  RECEIPT: 'Надходження',
-  SHIPMENT: 'Відвантаження',
-  CELL_MOVE: 'Переміщення між комірками',
-  TRANSFER: 'Переміщення між складами',
-  WRITE_OFF: 'Списання',
-  ADJUSTMENT: 'Коригування',
-  DISCREPANCY: 'Акт розбіжностей',
+  RECEIPT: 'Receipt',
+  SHIPMENT: 'Shipment',
+  CELL_MOVE: 'Cell move',
+  TRANSFER: 'Transfer',
+  WRITE_OFF: 'Write-off',
+  ADJUSTMENT: 'Adjustment',
+  DISCREPANCY: 'Discrepancy report',
 };
 
-export const STATUS_LABEL: Record<DocumentStatus, string> = {
-  DRAFT: 'Чернетка',
-  RESERVED: 'Зарезервовано',
-  PENDING_APPROVAL: 'На погодженні',
-  IN_TRANSIT: 'В дорозі',
-  POSTED: 'Проведено',
-  CANCELLED: 'Сторновано',
-};
+export const STATUS_LABEL: Record<DocumentStatus, string> = text.status.document;
 
-export function useDocuments(filters: DocumentFilters) {
+export function useDocuments(filters: DocumentFilters, limit: number) {
   return useInfiniteQuery({
-    queryKey: documentKeys.list(filters),
+    queryKey: documentKeys.list({ ...filters, limit }),
     queryFn: ({ pageParam }) =>
-      call(api.GET('/api/documents', { params: { query: { ...filters, cursor: pageParam ?? undefined, limit: 50 } } })),
+      call(api.GET('/api/documents', { params: { query: { ...filters, cursor: pageParam ?? undefined, limit } } })),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });

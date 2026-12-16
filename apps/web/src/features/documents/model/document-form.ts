@@ -37,21 +37,21 @@ export function documentSchema(type: DocumentType) {
       lotNumber: z.string(),
       expiresOn: z.string(),
       qty: z.string(),
-      price: z.string().trim().regex(MONEY, 'Ціна: до 2 знаків після коми'),
+      price: z.string().trim().regex(MONEY, 'Price: up to 2 decimal places'),
     })
     .superRefine((value, ctx) => {
       const problem = qtyError(value.qty, value.unit);
       if (problem) ctx.addIssue({ code: 'custom', path: ['qty'], message: problem });
-      if ((type === 'RECEIPT' || type === 'CELL_MOVE') && !value.cellId) ctx.addIssue({ code: 'custom', path: ['cellId'], message: 'Оберіть комірку' });
+      if ((type === 'RECEIPT' || type === 'CELL_MOVE') && !value.cellId) ctx.addIssue({ code: 'custom', path: ['cellId'], message: 'Choose a cell' });
       if (type === 'CELL_MOVE') {
-        if (!value.targetCellId) ctx.addIssue({ code: 'custom', path: ['targetCellId'], message: 'Оберіть комірку' });
-        else if (value.targetCellId === value.cellId) ctx.addIssue({ code: 'custom', path: ['targetCellId'], message: 'Оберіть іншу комірку' });
+        if (!value.targetCellId) ctx.addIssue({ code: 'custom', path: ['targetCellId'], message: 'Choose a cell' });
+        else if (value.targetCellId === value.cellId) ctx.addIssue({ code: 'custom', path: ['targetCellId'], message: 'Choose a different cell' });
       }
     });
   return z.object({
     comment: z.string().max(1000),
-    reason: type === 'WRITE_OFF' ? z.string().trim().min(1, 'Вкажіть причину списання').max(1000) : z.string(),
-    lines: z.array(line).min(1, 'Додайте хоча б один рядок'),
+    reason: type === 'WRITE_OFF' ? z.string().trim().min(1, 'Enter the write-off reason').max(1000) : z.string(),
+    lines: z.array(line).min(1, 'Add at least one line'),
   });
 }
 

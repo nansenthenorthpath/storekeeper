@@ -1,3 +1,4 @@
+import { TableWrap } from '../../shared/ui/TableWrap';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -6,8 +7,13 @@ import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams 
 import { api, ApiError, call } from '../../shared/api-client/client';
 import { addQty, formatMoney, formatQty, unitLabel } from '../../shared/lib/quantity';
 import { session } from '../../shared/lib/session';
+import { documentStatus } from '../../shared/lib/status';
 import { usePageTitle } from '../../shared/lib/use-page-title';
+import { text } from '../../shared/i18n/text';
+import { ConfirmDialog, LeaveDialog } from '../../shared/ui/ConfirmDialog';
 import { ErrorBanner } from '../../shared/ui/ErrorBanner';
+import { Pill } from '../../shared/ui/Pill';
+import { useToast } from '../../shared/ui/Toast';
 import { QueryState } from '../../shared/ui/QueryState';
 import { useMe } from '../auth';
 import { Product, ProductSearch, useCells, useWarehouses } from '../catalog';
@@ -21,7 +27,6 @@ import {
   reserveDocument,
   shipDocument,
   submitDocument,
-  STATUS_LABEL,
   TYPE_LABEL,
   updateDocument,
   useDocument,
@@ -66,15 +71,15 @@ function Available({ warehouseId, productId, unit, withExpired }: { warehouseId:
   const item = stock.data?.items[0];
   const available = item ? (withExpired ? addQty(item.usable, item.expired) : item.usable) : '0';
   if (stock.isLoading) return <span className="hint">…</span>;
-  return <span className="hint">доступно {formatQty(available)} {unitLabel(unit)}</span>;
+  return <span className="hint">available {formatQty(available)} {unitLabel(unit)}</span>;
 }
 
 const FAILED = {
-  save: 'Чернетку не збережено',
-  post: 'Документ не проведено',
-  submit: 'Списання не відправлено на погодження',
-  reserve: 'Товар не зарезервовано',
-  ship: 'Переміщення не відправлено',
+  save: 'Draft not saved',
+  post: 'Document not posted',
+  submit: 'Write-off not sent for approval',
+  reserve: 'Stock not reserved',
+  ship: 'Transfer not shipped',
 };
 
 const ACTIONS = { post: postDocument, submit: submitDocument, reserve: reserveDocument, ship: shipDocument };
@@ -112,9 +117,10 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
   const [error, setError] = useState<unknown>(null);
   const [failed, setFailed] = useState<string | undefined>((location.state as { failed?: string } | null)?.failed);
   const [busy, setBusy] = useState<Action | 'save' | 'delete' | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [targetId, setTargetId] = useState('');
   const [targetProblem, setTargetProblem] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const toast = useToast();
   const canEdit = me.data?.role === 'STOREKEEPER';
 
   const form = useForm<FormValues>({
@@ -128,11 +134,6 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
   const leaving = useRef(false);
   const dirty = form.formState.isDirty;
   const blocker = useBlocker(({ nextLocation }) => dirty && !leaving.current && session.token() !== null && nextLocation.pathname !== '/login');
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    if (window.confirm('Є незбережені зміни. Покинути сторінку без збереження?')) blocker.proceed();
-    else blocker.reset();
-  }, [blocker]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -152,7 +153,6 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
   }, []);
 
   const addProduct = (product: Product) => {
-    setSaved(false);
     const result = scanIntoLines(form.getValues('lines'), product);
     if (result.kind === 'increment') {
       form.setValue(`lines.${result.index}.qty`, result.qty, { shouldDirty: true });
@@ -210,7 +210,6 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
       setFailed(FAILED[action]);
       setError(null);
       setLineErrors({});
-      setSaved(false);
       let doc: DocumentView | undefined;
       try {
         doc = await save(v);
@@ -219,7 +218,7 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
           client.setQueryData(documentKeys.one(posted.id), posted);
           await client.invalidateQueries({ queryKey: ['stock'] });
         } else {
-          setSaved(true);
+          toast({ message: 'Draft saved' });
         }
         await client.invalidateQueries({ queryKey: documentKeys.all, refetchType: 'none' });
       } catch (problem) {
@@ -239,7 +238,8 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
     })();
 
   const remove = async () => {
-    if (!document || !window.confirm('Видалити чернетку?')) return;
+    setConfirmingDelete(false);
+    if (!document) return;
     setBusy('delete');
     try {
       await deleteDocument(document.id);
@@ -257,33 +257,41 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
   const total = values.reduce((sum, l) => sum + (Number(l.qty.replace(',', '.')) || 0) * (Number(l.price.replace(',', '.')) || 0), 0);
   return (
     <>
-      <div className="row">
+      <LeaveDialog blocker={blocker} />
+      <ConfirmDialog
+        open={confirmingDelete}
+        title={text.confirm.deleteDraftTitle}
+        message={text.confirm.deleteDraftMessage}
+        confirmLabel={text.confirm.deleteDraftConfirm}
+        cancelLabel={text.confirm.cancel}
+        destructive
+        onConfirm={() => void remove()}
+        onCancel={() => setConfirmingDelete(false)}
+      />
+      <div className="row page-head">
         <h1>
-          {TYPE_LABEL[type]} {document ? <span className="mono">{document.displayNumber}</span> : '(нова)'}{' '}
-          <span className="badge badge-DRAFT">{STATUS_LABEL.DRAFT}</span>
+          {TYPE_LABEL[type]} {document ? <span className="mono">{document.displayNumber}</span> : '(new)'}{' '}
+          <Pill status={documentStatus('DRAFT')} />
         </h1>
         <span className="spacer" />
-        <Link to="/documents">← До списку</Link>
+        <Link to="/documents">← Back to list</Link>
       </div>
-      {document?.reviewNote && <div className="banner banner-warn">Менеджер повернув списання: {document.reviewNote}</div>}
-      {error instanceof ApiError && error.code === 'APPROVAL_REQUIRED' ? (
+      {document?.reviewNote && <div className="banner banner-warn">The manager returned this write-off: {document.reviewNote}</div>}
+      {error instanceof ApiError && error.code === 'APPROVAL_REQUIRED' && (
         <div className="banner banner-warn row" role="alert">
           <span>
-            Собівартість списання {formatMoney(error.details?.amount ?? '0')} грн. Понад {formatMoney(error.details?.limit ?? '0')} грн потрібне погодження менеджера.
+            Write-off cost is {formatMoney(error.details?.amount ?? '0')} UAH. Anything over {formatMoney(error.details?.limit ?? '0')} UAH needs manager approval.
           </span>
           <span className="spacer" />
           <button className="btn btn-primary" type="button" onClick={() => run('submit')} disabled={busy !== null}>
-            {busy === 'submit' ? 'Надсилання…' : 'Відправити на погодження'}
+            {busy === 'submit' ? 'Sending…' : 'Send for approval'}
           </button>
         </div>
-      ) : error ? (
-        <ErrorBanner error={error} failed={failed} />
-      ) : (
-        saved && <div className="banner banner-ok">Чернетку збережено</div>
       )}
+      {error && !(error instanceof ApiError && error.code === 'APPROVAL_REQUIRED') ? <ErrorBanner error={error} failed={failed} /> : null}
       <div className="panel row">
         <label className="field">
-          {type === 'TRANSFER' ? 'Зі складу' : 'Склад'}
+          {type === 'TRANSFER' ? 'From warehouse' : 'Warehouse'}
           <select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} disabled={Boolean(document) || !canEdit}>
             {warehouses.data?.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select>
@@ -292,13 +300,13 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
           <TargetWarehouseField sourceId={warehouseId} value={targetId} onChange={(id) => { setTargetId(id); setTargetProblem(null); }} document={document} disabled={!canEdit} error={targetProblem} />
         )}
         <label className="field" style={{ flex: 1 }}>
-          Коментар
+          Comment
           <input {...form.register('comment')} disabled={!canEdit} />
         </label>
         {type === 'WRITE_OFF' && (
           <label className="field" style={{ flex: 1 }}>
-            Причина списання
-            <input {...form.register('reason')} placeholder="бій, псування, прострочення…" aria-invalid={Boolean(errors.reason)} disabled={!canEdit} />
+            Write-off reason
+            <input {...form.register('reason')} placeholder="breakage, spoilage, expiry…" aria-invalid={Boolean(errors.reason)} disabled={!canEdit} />
             {errors.reason && <span className="line-message">{errors.reason.message}</span>}
           </label>
         )}
@@ -308,18 +316,18 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
         {errors.lines?.root?.message || errors.lines?.message ? (
           <div className="line-message">{errors.lines?.root?.message ?? errors.lines?.message}</div>
         ) : null}
-        <table style={{ marginTop: '0.75rem' }}>
+        <TableWrap label="Document lines"><table className="cards">
           <thead>
             <tr>
-              <th>#</th><th>Товар</th><th>{type === 'RECEIPT' ? 'Комірка' : 'Звідки'}</th>
-              {type === 'RECEIPT' && <th>Партія / термін</th>}
-              {type === 'CELL_MOVE' && <th>Куди</th>}
-              <th className="num">Кількість</th><th className="num">Ціна, грн</th><th />
+              <th>#</th><th>Product</th><th>{type === 'RECEIPT' ? 'Cell' : 'From'}</th>
+              {type === 'RECEIPT' && <th>Lot / expiry</th>}
+              {type === 'CELL_MOVE' && <th>To</th>}
+              <th className="num">Quantity</th><th className="num">Price, UAH</th><th />
             </tr>
           </thead>
           <tbody>
             {lines.fields.length === 0 && (
-              <tr><td colSpan={7} className="hint">Додайте товари пошуком або скануванням штрихкоду</td></tr>
+              <tr><td colSpan={7} className="hint">Add products by searching or scanning a barcode</td></tr>
             )}
             {lines.fields.map((field, index) => {
               const line = values[index];
@@ -327,23 +335,23 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
               const serverMessage = lineErrors[index];
               return (
                 <tr key={field.id} className={serverMessage ? 'line-error' : undefined} data-line-index={index}>
-                  <td>{index + 1}</td>
-                  <td>
+                  <td className="row-index" data-label="Line">{index + 1}</td>
+                  <td className="wide">
                     <div className="mono">{line?.sku}</div>
                     <div>{line?.productName}</div>
                     {serverMessage && <div className="line-message" role="alert">{serverMessage}</div>}
                   </td>
-                  <td>
+                  <td className="wide" data-label={type === 'RECEIPT' ? 'Cell' : 'From'}>
                     {type === 'RECEIPT' ? (
-                      <select aria-label={`Комірка, рядок ${index + 1}`} {...form.register(`lines.${index}.cellId`)} aria-invalid={Boolean(lineError?.cellId)} disabled={!canEdit}>
+                      <select aria-label={`Cell, line ${index + 1}`} {...form.register(`lines.${index}.cellId`)} aria-invalid={Boolean(lineError?.cellId)} disabled={!canEdit}>
                         <option value="">—</option>
-                        {storageCells.map((c) => <option key={c.id} value={c.id}>{c.code}{c.isBlocked ? ' (заблокована)' : ''}</option>)}
+                        {storageCells.map((c) => <option key={c.id} value={c.id}>{c.code}{c.isBlocked ? ' (blocked)' : ''}</option>)}
                       </select>
                     ) : (
                       <>
-                        <select aria-label={`Звідки, рядок ${index + 1}`} {...form.register(`lines.${index}.cellId`)} disabled={!canEdit}>
-                          <option value="">{type === 'CELL_MOVE' ? '—' : 'авто (FEFO)'}</option>
-                          {storageCells.map((c) => <option key={c.id} value={c.id}>{c.code}{c.isBlocked ? ' (заблокована)' : ''}</option>)}
+                        <select aria-label={`From, line ${index + 1}`} {...form.register(`lines.${index}.cellId`)} disabled={!canEdit}>
+                          <option value="">{type === 'CELL_MOVE' ? '—' : 'auto (FEFO)'}</option>
+                          {storageCells.map((c) => <option key={c.id} value={c.id}>{c.code}{c.isBlocked ? ' (blocked)' : ''}</option>)}
                         </select>
                         {line && type !== 'CELL_MOVE' && <div><Available warehouseId={warehouseId} productId={line.productId} unit={line.unit} withExpired={type === 'WRITE_OFF'} /></div>}
                       </>
@@ -351,11 +359,11 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
                     {lineError?.cellId && <div className="line-message">{lineError.cellId.message}</div>}
                   </td>
                   {type === 'RECEIPT' && (
-                    <td>
+                    <td className="wide" data-label="Lot / expiry">
                       {line?.isBatch ? (
                         <div style={{ display: 'grid', gap: '0.25rem' }}>
-                          <input placeholder="№ партії" aria-label={`Партія, рядок ${index + 1}`} {...form.register(`lines.${index}.lotNumber`)} disabled={!canEdit} />
-                          <input type="date" aria-label={`Термін придатності, рядок ${index + 1}`} {...form.register(`lines.${index}.expiresOn`)} disabled={!canEdit} />
+                          <input placeholder="Lot no." aria-label={`Lot, line ${index + 1}`} {...form.register(`lines.${index}.lotNumber`)} disabled={!canEdit} />
+                          <input type="date" aria-label={`Expiry date, line ${index + 1}`} {...form.register(`lines.${index}.expiresOn`)} disabled={!canEdit} />
                         </div>
                       ) : (
                         <span className="hint">—</span>
@@ -363,40 +371,40 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
                     </td>
                   )}
                   {type === 'CELL_MOVE' && (
-                    <td>
-                      <select aria-label={`Куди, рядок ${index + 1}`} {...form.register(`lines.${index}.targetCellId`)} aria-invalid={Boolean(lineError?.targetCellId)} disabled={!canEdit}>
+                    <td className="wide" data-label="To">
+                      <select aria-label={`To, line ${index + 1}`} {...form.register(`lines.${index}.targetCellId`)} aria-invalid={Boolean(lineError?.targetCellId)} disabled={!canEdit}>
                         <option value="">—</option>
-                        {storageCells.map((c) => <option key={c.id} value={c.id}>{c.code}{c.isBlocked ? ' (заблокована)' : ''}</option>)}
+                        {storageCells.map((c) => <option key={c.id} value={c.id}>{c.code}{c.isBlocked ? ' (blocked)' : ''}</option>)}
                       </select>
                       {lineError?.targetCellId && <div className="line-message">{lineError.targetCellId.message}</div>}
                     </td>
                   )}
-                  <td className="num">
-                    <input
+                  <td className="num" data-label="Quantity">
+                    <span className="with-unit"><input
                       inputMode={line?.unit === 'KG' ? 'decimal' : 'numeric'}
-                      aria-label={`Кількість, рядок ${index + 1}`}
+                      aria-label={`Quantity, line ${index + 1}`}
                       {...form.register(`lines.${index}.qty`)}
                       aria-invalid={Boolean(lineError?.qty)}
-                      style={{ width: '7rem', textAlign: 'right' }}
+                      className="qty-input"
                       disabled={!canEdit}
-                    />{' '}
-                    {line && unitLabel(line.unit)}
+                    />
+                    {line && unitLabel(line.unit)}</span>
                     {lineError?.qty && <div className="line-message">{lineError.qty.message}</div>}
                   </td>
-                  <td className="num">
+                  <td className="num" data-label="Price, UAH">
                     <input
                       inputMode="decimal"
-                      aria-label={`Ціна, рядок ${index + 1}`}
+                      aria-label={`Price, line ${index + 1}`}
                       {...form.register(`lines.${index}.price`)}
                       aria-invalid={Boolean(lineError?.price)}
-                      style={{ width: '7rem', textAlign: 'right' }}
+                      className="qty-input"
                       disabled={!canEdit}
                     />
                     {lineError?.price && <div className="line-message">{lineError.price.message}</div>}
                   </td>
-                  <td>
+                  <td className="row-remove">
                     {canEdit && (
-                      <button type="button" className="btn btn-small btn-danger" onClick={() => { lines.remove(index); setLineErrors({}); }} aria-label="Видалити рядок">
+                      <button type="button" className="btn btn-icon btn-danger" onClick={() => { lines.remove(index); setLineErrors({}); }} aria-label="Delete line">
                         ✕
                       </button>
                     )}
@@ -405,28 +413,28 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
               );
             })}
           </tbody>
-        </table>
-        <div className="row" style={{ marginTop: '0.75rem' }}>
-          <span className="hint">Рядків: {lines.fields.length} · сума {formatMoney(total)} грн</span>
+        </table></TableWrap>
+        <div className="row editor-actions" style={{ marginTop: '0.75rem' }}>
+          <span className="hint">Lines: {lines.fields.length} · total {formatMoney(total)} UAH</span>
           <span className="spacer" />
           {canEdit && (
             <>
-              {document && <button className="btn btn-danger" type="button" onClick={remove} disabled={busy !== null}>Видалити</button>}
+              {document && <button className="btn btn-danger" type="button" onClick={() => setConfirmingDelete(true)} disabled={busy !== null}>Delete</button>}
               <button className="btn" type="button" onClick={() => run('save')} disabled={busy !== null || !warehouseId}>
-                {busy === 'save' ? 'Збереження…' : 'Зберегти чернетку'}
+                {busy === 'save' ? 'Saving…' : 'Save draft'}
               </button>
               {type === 'SHIPMENT' && (
                 <button className="btn" type="button" onClick={() => run('reserve')} disabled={busy !== null || !warehouseId}>
-                  {busy === 'reserve' ? 'Резервування…' : 'Зарезервувати'}
+                  {busy === 'reserve' ? 'Reserving…' : 'Reserve'}
                 </button>
               )}
               {type === 'TRANSFER' ? (
                 <button className="btn btn-primary" type="button" onClick={() => run('ship')} disabled={busy !== null || !warehouseId}>
-                  {busy === 'ship' ? 'Відправлення…' : 'Відправити'}
+                  {busy === 'ship' ? 'Shipping…' : 'Ship'}
                 </button>
               ) : (
                 <button className="btn btn-primary" type="button" onClick={() => run('post')} disabled={busy !== null || !warehouseId}>
-                  {busy === 'post' ? 'Проведення…' : 'Провести'}
+                  {busy === 'post' ? 'Posting…' : 'Post'}
                 </button>
               )}
             </>
@@ -443,53 +451,53 @@ function ReadOnly({ document }: { document: DocumentView }) {
   usePageTitle(`${TYPE_LABEL[document.type]} ${document.displayNumber}`);
   return (
     <>
-      <div className="row">
+      <div className="row page-head">
         <h1>
           {TYPE_LABEL[document.type]} <span className="mono">{document.displayNumber}</span>{' '}
-          <span className={`badge badge-${document.status}`}>{STATUS_LABEL[document.status]}</span>
+          <Pill status={documentStatus(document.status)} />
         </h1>
         <span className="spacer" />
-        <Link to="/documents">← До списку</Link>
+        <Link to="/documents">← Back to list</Link>
       </div>
       <div className="panel">
         <div className="hint">
-          {new Date(document.date).toLocaleDateString('uk-UA')} · {document.authorName}
-          {document.postedAt ? ` · проведено ${new Date(document.postedAt).toLocaleString('uk-UA')}` : ''}
+          {new Date(document.date).toLocaleDateString('en-GB')} · {document.authorName}
+          {document.postedAt ? ` · posted ${new Date(document.postedAt).toLocaleString('en-GB')}` : ''}
           {document.comment ? ` · ${document.comment}` : ''}
         </div>
         <TransferDetails document={document} />
-        {document.reason && <p>Причина списання: {document.reason}</p>}
-        {document.approvedByName && <p>Погоджено: {document.approvedByName}, {new Date(document.approvedAt!).toLocaleString('uk-UA')}</p>}
+        {document.reason && <p>Write-off reason: {document.reason}</p>}
+        {document.approvedByName && <p>Approved by {document.approvedByName}, {new Date(document.approvedAt!).toLocaleString('en-GB')}</p>}
         {document.status === 'CANCELLED' && document.cancelledAt && (
           <div className="banner banner-warn" style={{ marginTop: '0.75rem', marginBottom: 0 }}>
-            Сторновано {new Date(document.cancelledAt).toLocaleString('uk-UA')} ({document.cancelledByName}): {document.cancelReason}
+            Reversed {new Date(document.cancelledAt).toLocaleString('en-GB')} ({document.cancelledByName}): {document.cancelReason}
           </div>
         )}
-        <table style={{ marginTop: '0.75rem' }}>
+        <TableWrap label="Document lines"><table className="cards">
           <thead>
-            <tr><th>#</th><th>Товар</th><th>Комірка · партія</th><th className="num">Кількість</th><th className="num">Ціна, грн</th></tr>
+            <tr><th>#</th><th>Product</th><th>Cell · lot</th><th className="num">Quantity</th><th className="num">Price, UAH</th></tr>
           </thead>
           <tbody>
             {document.lines.map((line) => (
               <tr key={line.id}>
-                <td>{line.position + 1}</td>
-                <td><div className="mono">{line.sku}</div>{line.productName}</td>
-                <td>
+                <td className="row-index" data-label="Line">{line.position + 1}</td>
+                <td className="wide"><div className="mono">{line.sku}</div>{line.productName}</td>
+                <td className="wide" data-label="Cell · lot">
                   {line.targetCellCode && <div>→ <span className="mono">{line.targetCellCode}</span></div>}
                   {line.allocations.map((a) => (
                     <div key={`${a.cellId}:${a.lotId}`}>
                       <span className="mono">{a.cellCode}</span> · {a.lotNumber}
-                      {a.expiresOn ? ` · до ${new Date(a.expiresOn).toLocaleDateString('uk-UA')}` : ''} · {formatQty(a.qty)} {unitLabel(line.unit)}
-                      {a.auto && <span className="hint"> (підібрано автоматично)</span>}
+                      {a.expiresOn ? ` · until ${new Date(a.expiresOn).toLocaleDateString('en-GB')}` : ''} · {formatQty(a.qty)} {unitLabel(line.unit)}
+                      {a.auto && <span className="hint"> (picked automatically)</span>}
                     </div>
                   ))}
                 </td>
-                <td className="num">{formatQty(line.qty)} {unitLabel(line.unit)}</td>
-                <td className="num">{formatMoney(line.price)}</td>
+                <td className="num" data-label="Quantity">{formatQty(line.qty)} {unitLabel(line.unit)}</td>
+                <td className="num" data-label="Price, UAH">{formatMoney(line.price)}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></TableWrap>
       </div>
       {document.status === 'RESERVED' && me?.role === 'STOREKEEPER' && <ReservationActions document={document} />}
       {canReceive(document, me) && <ReceivePanel key={document.id} document={document} />}
