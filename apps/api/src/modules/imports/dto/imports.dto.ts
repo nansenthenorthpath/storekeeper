@@ -15,6 +15,26 @@ export class ImportRowQuery {
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) pageSize?: number;
 }
 
+export class ImportListQuery {
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) pageSize?: number;
+}
+
+export class ImportSummary {
+  @ApiProperty() id: string;
+  @ApiProperty() warehouseId: string;
+  @ApiProperty() warehouse: string;
+  @ApiProperty() filename: string;
+  @ApiProperty({ enum: ['UPLOADED', 'PARSING', 'READY', 'FAILED'] }) status: 'UPLOADED' | 'PARSING' | 'READY' | 'FAILED';
+  @ApiProperty() createdAt: string;
+  @ApiProperty({ type: String, nullable: true }) documentId: string | null;
+}
+
+export class ImportListPage {
+  @ApiProperty() total: number;
+  @ApiProperty({ type: [ImportSummary] }) items: ImportSummary[];
+}
+
 export class MapRowDto {
   @ApiProperty() @IsUUID() productId: string;
 }

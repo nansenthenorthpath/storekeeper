@@ -1,11 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsISO8601, IsInt, IsOptional, IsUUID, Matches, Max, Min } from 'class-validator';
+import { IsISO8601, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export class ReportQuery {
   @ApiPropertyOptional() @IsOptional() @IsUUID() warehouseId?: string;
+  @ApiPropertyOptional({ description: 'SKU, name or barcode (stock-at only)' }) @IsOptional() @IsString() @MaxLength(200) q?: string;
   @ApiPropertyOptional({ description: 'ISO instant, defaults to now' }) @IsOptional() @IsISO8601() at?: string;
   @ApiPropertyOptional({ example: '2026-01-01' }) @IsOptional() @Matches(DATE) from?: string;
   @ApiPropertyOptional({ example: '2026-12-31', description: 'Inclusive' }) @IsOptional() @Matches(DATE) to?: string;

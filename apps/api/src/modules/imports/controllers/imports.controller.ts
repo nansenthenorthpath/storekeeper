@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '../../../common/access-scope';
 import { Roles, Scope } from '../../../common/decorators';
-import { CreateImportDraftDto, CreateRowProductDto, ImportDraftView, ImportRowPage, ImportRowQuery, ImportView, MapRowDto, UploadImportDto } from '../dto/imports.dto';
+import { CreateImportDraftDto, CreateRowProductDto, ImportDraftView, ImportListPage, ImportListQuery, ImportRowPage, ImportRowQuery, ImportView, MapRowDto, UploadImportDto } from '../dto/imports.dto';
 import { ImportsService } from '../services/imports.service';
 
 @ApiTags('imports')
@@ -19,6 +19,12 @@ export class ImportsController {
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }))
   upload(@Scope() scope: AccessScope, @Body() dto: UploadImportDto, @UploadedFile() file?: { originalname: string; buffer: Buffer }) {
     return this.imports.upload(scope, dto.warehouseId, file);
+  }
+
+  @Get()
+  @ApiOkResponse({ type: ImportListPage })
+  list(@Scope() scope: AccessScope, @Query() query: ImportListQuery) {
+    return this.imports.list(scope, query);
   }
 
   @Get(':id')
