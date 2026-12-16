@@ -716,6 +716,7 @@ Steps 0 and 1 map to these branches:
 | #11 | `feat/11-style-system` | step 4, first half: style system and Liquid Glass pass, themes, branding, phone layout, English-only interface, list filters and row limits, browser UI tests |
 | #12 | `feat/12-document-ui` | step 4, second half: draft autosave with stale-version handling, cell picker with stock per cell, undo for a removed line, virtualised 500-line editor |
 | #13 | `feat/13-inventory` | step 5: inventories, blind counting, recounts, count holds, adjustment posting, live progress |
+| #14 | `feat/14-reports` | step 6: four reports with CSV export, monthly checkpoints, reconciliation, 1M-movement seed and benchmark |
 
 ## 18. Frontend notes for the hard requirements
 

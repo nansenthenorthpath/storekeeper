@@ -4,6 +4,7 @@ import { WorkerModule } from './app/worker.module';
 import { loadEnv } from './config/env';
 import { startScheduler } from './infra/queue/scheduler';
 import { ReservationSweepService } from './modules/documents';
+import { CheckpointService } from './modules/reporting';
 
 async function bootstrap(): Promise<void> {
   const env = loadEnv();
@@ -14,9 +15,15 @@ async function bootstrap(): Promise<void> {
     { redisUrl: env.REDIS_URL, queue: 'storekeeper', job: 'release-reservations', everyMs: 60_000 },
     () => sweep.releaseExpired(),
   );
+  const checkpoints = app.get(CheckpointService);
+  const reports = await startScheduler(
+    { redisUrl: env.REDIS_URL, queue: 'storekeeper-reports', job: 'build-checkpoints', everyMs: 3_600_000 },
+    () => checkpoints.buildClosed(),
+  );
   new Logger('worker').log('Worker started: releasing expired reservations every minute');
   const stop = async () => {
     await scheduler.close();
+    await reports.close();
     await app.close();
     process.exit(0);
   };

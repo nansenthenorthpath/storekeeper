@@ -121,6 +121,7 @@ model Warehouse {
   incoming    Document[]              @relation("target")
   productRows WarehouseProductStock[]
   inventories Inventory[]
+  checkpoints CheckpointMark[]
 
   @@map("warehouses")
 }
@@ -441,4 +442,43 @@ model CellCountHold {
   placer      User     @relation(fields: [placedBy], references: [id], onDelete: Restrict)
 
   @@map("cell_count_holds")
+}
+
+model CheckpointMark {
+  warehouseId String              @map("warehouse_id") @db.Uuid
+  monthStart  DateTime            @map("month_start") @db.Timestamptz(6)
+  builtAt     DateTime            @default(now()) @map("built_at") @db.Timestamptz(6)
+  warehouse   Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  balances    BalanceCheckpoint[]
+  turnover    TurnoverMonth[]
+
+  @@id([warehouseId, monthStart])
+  @@map("checkpoint_marks")
+}
+
+model BalanceCheckpoint {
+  warehouseId String         @map("warehouse_id") @db.Uuid
+  monthStart  DateTime       @map("month_start") @db.Timestamptz(6)
+  productId   String         @map("product_id") @db.Uuid
+  lotId       String         @map("lot_id") @db.Uuid
+  transit     Boolean
+  qty         Decimal        @db.Decimal(16, 3)
+  amount      Decimal        @db.Decimal(22, 5)
+  mark        CheckpointMark @relation(fields: [warehouseId, monthStart], references: [warehouseId, monthStart], onDelete: Cascade)
+
+  @@id([warehouseId, monthStart, productId, lotId, transit])
+  @@map("balance_checkpoints")
+}
+
+model TurnoverMonth {
+  warehouseId String           @map("warehouse_id") @db.Uuid
+  monthEnd    DateTime         @map("month_end") @db.Timestamptz(6)
+  productId   String           @map("product_id") @db.Uuid
+  category    MovementCategory
+  qty         Decimal          @db.Decimal(16, 3)
+  amount      Decimal          @db.Decimal(22, 5)
+  mark        CheckpointMark   @relation(fields: [warehouseId, monthEnd], references: [warehouseId, monthStart], onDelete: Cascade)
+
+  @@id([warehouseId, monthEnd, productId, category])
+  @@map("turnover_monthly")
 }

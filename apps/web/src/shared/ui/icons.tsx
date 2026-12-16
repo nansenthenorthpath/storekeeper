@@ -66,6 +66,14 @@ export function InventoryIcon(props: Props) {
   );
 }
 
+export function ReportsIcon(props: Props) {
+  return (
+    <Outline {...props}>
+      <path d="M4.5 20h15M7 16.5v-5M12 16.5V5M17 16.5V9" />
+    </Outline>
+  );
+}
+
 export function DirectoryIcon(props: Props) {
   return (
     <Outline {...props}>

@@ -12,6 +12,8 @@ import { DocumentsModule } from '../modules/documents';
 import { IdentityModule } from '../modules/identity';
 import { InventoryModule } from '../modules/inventory';
 import { LedgerModule } from '../modules/ledger';
+import { ReconciliationModule } from '../modules/reconciliation';
+import { ReportingModule } from '../modules/reporting';
 import { HealthController } from './health.controller';
 
 @Module({})
@@ -30,6 +32,8 @@ export class AppModule {
         LedgerModule,
         DocumentsModule,
         InventoryModule,
+        ReportingModule,
+        ReconciliationModule,
       ],
       controllers: [HealthController],
       providers: [{ provide: APP_GUARD, useClass: AuthGuard }],

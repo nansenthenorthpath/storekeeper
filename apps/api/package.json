@@ -11,7 +11,9 @@
     "test": "vitest run --project unit --passWithNoTests",
     "test:e2e": "vitest run --project e2e",
     "openapi": "tsc -p tsconfig.build.json && node dist/openapi.js",
-    "db:setup": "tsx prisma/ensure-role.ts && DATABASE_URL=$MIGRATION_DATABASE_URL prisma migrate deploy && tsx prisma/seed.ts"
+    "db:setup": "tsx prisma/ensure-role.ts && DATABASE_URL=$MIGRATION_DATABASE_URL prisma migrate deploy && tsx prisma/seed.ts",
+    "db:seed:history": "tsx prisma/seed-history.ts",
+    "bench:reports": "tsx prisma/benchmark.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",

@@ -9,7 +9,7 @@ export const demoEmails = {
 
 export const pages: Record<Role, readonly string[]> = {
   STOREKEEPER: ['/documents', '/documents/new?type=SHIPMENT', '/stock', '/inventory'],
-  MANAGER: ['/stock', '/documents', '/inventory'],
+  MANAGER: ['/stock', '/documents', '/inventory', '/reports'],
   ADMIN: ['/admin'],
 };
 
