@@ -27,11 +27,14 @@
     "bullmq": "^6.7.14",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "csv-parse": "^7.0.3",
     "decimal.js": "^10.6.0",
     "helmet": "^9.0.0",
-    "ioredis": "^6.1.1",
+    "ioredis": "6.2.0",
     "luxon": "^3.7.2",
+    "nodemailer": "^10.6.7",
     "prisma": "6.19.3",
+    "read-excel-file": "^9.3.28",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "socket.io": "^4.8.4",
@@ -44,12 +47,14 @@
     "@types/express": "^5.0.6",
     "@types/luxon": "^3.7.6",
     "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^7.2.1",
     "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",
     "testcontainers": "^12.2.2",
     "typescript": "~5.9.3",
     "unplugin-swc": "^2.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "write-excel-file": "^4.1.17"
   }
 }
