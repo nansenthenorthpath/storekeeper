@@ -1,0 +1,28 @@
+import { createBrowserRouter } from 'react-router-dom';
+import { AdminPage } from '../features/admin';
+import { LoginPage, RequireAuth } from '../features/auth';
+import { DocumentEditorPage, DocumentsPage } from '../features/documents';
+import { StockPage } from '../features/stock';
+import { AppShell } from './AppShell';
+import { HomeRedirect } from './HomeRedirect';
+
+export const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <AppShell />,
+        children: [
+          { index: true, element: <HomeRedirect /> },
+          { path: 'documents', element: <DocumentsPage /> },
+          { path: 'documents/new', element: <DocumentEditorPage /> },
+          { path: 'documents/:id', element: <DocumentEditorPage /> },
+          { path: 'stock', element: <StockPage /> },
+          { path: 'admin', element: <AdminPage /> },
+          { path: '*', element: <div className="state">Сторінку не знайдено</div> },
+        ],
+      },
+    ],
+  },
+]);
