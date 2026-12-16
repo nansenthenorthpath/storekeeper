@@ -66,4 +66,9 @@ export const submitDocument = (id: string) => call(api.POST('/api/documents/{id}
 export const approveDocument = (id: string) => call(api.POST('/api/documents/{id}/approve', { params: { path: { id } } }));
 export const rejectDocument = (id: string, note: string) => call(api.POST('/api/documents/{id}/reject', { params: { path: { id } }, body: { note } }));
 export const reverseDocument = (id: string, reason: string) => call(api.POST('/api/documents/{id}/reverse', { params: { path: { id } }, body: { reason } }));
+export const reserveDocument = (id: string) => call(api.POST('/api/documents/{id}/reserve', { params: { path: { id } } }));
+export const releaseDocument = (id: string) => call(api.POST('/api/documents/{id}/release', { params: { path: { id } } }));
+export const shipDocument = (id: string) => call(api.POST('/api/documents/{id}/ship', { params: { path: { id } } }));
+export const receiveDocument = (id: string, body: Schemas['ReceiveTransferDto']) =>
+  call(api.POST('/api/documents/{id}/receive', { params: { path: { id } }, body }));
 export const deleteDocument = (id: string) => call(api.DELETE('/api/documents/{id}', { params: { path: { id } } }));

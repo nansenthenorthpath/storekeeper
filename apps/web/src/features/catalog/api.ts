@@ -15,6 +15,10 @@ export function useWarehouses() {
   return useQuery({ queryKey: catalogKeys.warehouses, queryFn: () => call(api.GET('/api/warehouses')), staleTime: 60_000 });
 }
 
+export function useDestinationWarehouses() {
+  return useQuery({ queryKey: [...catalogKeys.warehouses, 'destinations'], queryFn: () => call(api.GET('/api/warehouses/destinations')), staleTime: 60_000 });
+}
+
 export function useCells(warehouseId: string | undefined) {
   return useQuery({
     queryKey: catalogKeys.cells(warehouseId ?? ''),
