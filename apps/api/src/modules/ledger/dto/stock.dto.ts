@@ -21,6 +21,8 @@ export class StockLotView {
   @ApiProperty() qty: string;
   @ApiProperty() reserved: string;
   @ApiProperty() available: string;
+  @ApiProperty() cellBlocked: boolean;
+  @ApiProperty() expired: boolean;
 }
 
 export class StockItemView {
@@ -34,6 +36,9 @@ export class StockItemView {
   @ApiProperty() onHand: string;
   @ApiProperty() reserved: string;
   @ApiProperty() available: string;
+  @ApiProperty({ description: 'Available now: not reserved, not expired, not in a blocked cell' }) usable: string;
+  @ApiProperty() blocked: string;
+  @ApiProperty() expired: string;
   @ApiProperty() inTransit: string;
   @ApiProperty() minQty: string;
   @ApiProperty({ type: [StockLotView] }) lots: StockLotView[];
