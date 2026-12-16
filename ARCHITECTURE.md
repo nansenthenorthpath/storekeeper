@@ -712,6 +712,7 @@ Steps 0 and 1 map to these branches:
 | #9 | `feat/9-expiry-blocking-writeoff-reversal` | step 2: expiry, blocked cells, cell moves, write-off approval, reversal, page baseline |
 | #10 | `feat/10-reservations-transfers` | step 3: reservations with automatic release, transfers, discrepancy acts, worker |
 | #11 | `feat/11-style-system` | step 4, first half: style system and Liquid Glass pass, themes, branding, phone layout, English-only interface, list filters and row limits, browser UI tests |
+| #12 | `feat/12-document-ui` | step 4, second half: draft autosave with stale-version handling, cell picker with stock per cell, undo for a removed line, virtualised 500-line editor |
 
 ## 18. Frontend notes for the hard requirements
 

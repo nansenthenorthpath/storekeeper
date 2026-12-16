@@ -280,3 +280,7 @@ tr.line-error td, tr.line-error:hover td { background: var(--danger-soft); }
   .dialog-actions { flex-direction: column-reverse; }
   .dialog-actions .btn { flex: none; }
 }
+.lot-fields { display: grid; gap: var(--s-1); }
+table tr.virtual-spacer, table tr.virtual-spacer td { padding: 0; border: 0; background: none; box-shadow: none; }
+@media (max-width: 720px) { table.cards tr.virtual-spacer, table.cards tr.virtual-spacer td { display: block; margin: 0; min-height: 0; } }
+.failing-lines { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-bottom: var(--s-3); }
