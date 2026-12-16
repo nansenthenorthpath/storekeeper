@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { CountingCells } from '../../../common/contracts/counting-cells';
 import { Prisma } from '@prisma/client';
 import { Decimal } from 'decimal.js';
 import { AccessScope, assertWarehouse, warehouseFilter } from '../../../common/access-scope';
@@ -13,6 +14,7 @@ export class StockService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Optional() private readonly countingCells?: CountingCells,
   ) {}
 
   async list(scope: AccessScope, query: StockQuery): Promise<StockPage> {
@@ -55,6 +57,7 @@ export class StockService {
           include: { cell: { select: { code: true, kind: true, isBlocked: true } }, lot: true },
         })
       : [];
+    const masked = scope.role === 'STOREKEEPER' && this.countingCells ? await this.countingCells.maskedCellIds() : new Set<string>();
     const now = this.clock.now();
     const items: StockItemView[] = rows.map((row) => {
       const mine = balances.filter((b) => b.warehouseId === row.warehouseId && b.productId === row.productId);
@@ -91,6 +94,7 @@ export class StockService {
         belowMin: row.belowMin,
         timeZone: row.warehouse.timeZone,
         lots: storage
+          .filter((b) => !masked.has(b.cellId))
           .sort((a, b) => a.cell.code.localeCompare(b.cell.code) || a.lot.createdAt.getTime() - b.lot.createdAt.getTime())
           .map((b) => ({
             cellId: b.cellId,
