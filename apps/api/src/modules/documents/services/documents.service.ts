@@ -1,0 +1,262 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AccessScope, assertWarehouse, warehouseFilter } from '../../../common/access-scope';
+import { dec, fmt } from '../../../common/decimal';
+import { badRequest, conflict, forbidden, notFound } from '../../../common/errors/app-error';
+import { localDate, localYear } from '../../../common/time/local-date';
+import { CLOCK, Clock } from '../../../infra/clock/clock';
+import { PrismaService, Tx } from '../../../infra/database/prisma.service';
+import { CatalogService } from '../../catalog';
+import { LedgerService } from '../../ledger';
+import { displayNumber, DocumentType } from '../domain/state-machine';
+import {
+  CreateDocumentDto,
+  DocumentLineInput,
+  DocumentPage,
+  DocumentQuery,
+  DocumentSummary,
+  DocumentView,
+  UpdateDocumentDto,
+} from '../dto/document.dto';
+import { nextNumber } from '../repositories/documents.repo';
+
+const summaryInclude = { author: { select: { name: true } }, _count: { select: { lines: true } } } as const;
+type SummaryRow = Prisma.DocumentGetPayload<{ include: typeof summaryInclude }>;
+
+const isoDate = (value: Date) => value.toISOString().slice(0, 10);
+
+function toSummary(row: SummaryRow): DocumentSummary {
+  return {
+    id: row.id,
+    type: row.type,
+    status: row.status,
+    warehouseId: row.warehouseId,
+    targetWarehouseId: row.targetWarehouseId,
+    number: row.number,
+    displayNumber: displayNumber(row.type, row.year, row.number),
+    date: isoDate(row.date),
+    authorId: row.authorId,
+    authorName: row.author.name,
+    comment: row.comment,
+    version: row.version,
+    createdAt: row.createdAt.toISOString(),
+    postedAt: row.postedAt?.toISOString() ?? null,
+    lineCount: row._count.lines,
+  };
+}
+
+interface LineIssue {
+  index: number;
+  code: string;
+  message: string;
+}
+
+@Injectable()
+export class DocumentsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly catalog: CatalogService,
+    private readonly ledger: LedgerService,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  async create(scope: AccessScope, dto: CreateDocumentDto): Promise<DocumentView> {
+    assertWarehouse(scope, dto.warehouseId);
+    const warehouse = await this.catalog.getWarehouse(dto.warehouseId);
+    const lines = await this.validateLines(dto.type, dto.warehouseId, dto.lines);
+    const now = this.clock.now();
+    const year = localYear(now, warehouse.timeZone);
+    const id = await this.prisma.transaction(async (tx) => {
+      const number = await nextNumber(tx, dto.type, dto.warehouseId, year);
+      const doc = await tx.document.create({
+        data: {
+          type: dto.type,
+          warehouseId: dto.warehouseId,
+          year,
+          number,
+          date: new Date(`${localDate(now, warehouse.timeZone)}T00:00:00Z`),
+          authorId: scope.userId,
+          comment: dto.comment,
+        },
+      });
+      await this.insertLines(tx, doc.id, lines);
+      return doc.id;
+    });
+    return this.get(scope, id);
+  }
+
+  async update(scope: AccessScope, id: string, dto: UpdateDocumentDto): Promise<DocumentView> {
+    const doc = await this.header(scope, id);
+    if (doc.status !== 'DRAFT') throw conflict('NOT_A_DRAFT', 'Only a draft can be edited');
+    const lines = dto.lines ? await this.validateLines(doc.type, doc.warehouseId, dto.lines) : undefined;
+    await this.prisma.transaction(async (tx) => {
+      const { count } = await tx.document.updateMany({
+        where: { id, version: dto.version, status: 'DRAFT' },
+        data: { comment: dto.comment, version: { increment: 1 } },
+      });
+      if (count === 0) throw conflict('STALE_VERSION', 'The document was changed by someone else; reload it');
+      if (lines) {
+        await tx.documentLine.deleteMany({ where: { documentId: id } });
+        await this.insertLines(tx, id, lines);
+      }
+    });
+    return this.get(scope, id);
+  }
+
+  async remove(scope: AccessScope, id: string): Promise<void> {
+    const doc = await this.header(scope, id);
+    if (doc.status !== 'DRAFT') throw conflict('NOT_A_DRAFT', 'Only a draft can be deleted');
+    if (doc.authorId !== scope.userId) throw forbidden('NOT_AUTHOR', 'Only the author can delete a draft');
+    const { count } = await this.prisma.document.deleteMany({ where: { id, status: 'DRAFT' } });
+    if (count === 0) throw conflict('NOT_A_DRAFT', 'Only a draft can be deleted');
+  }
+
+  async header(scope: AccessScope, id: string) {
+    const doc = await this.prisma.document.findUnique({ where: { id } });
+    if (!doc) throw notFound('Document');
+    assertWarehouse(scope, doc.warehouseId);
+    return doc;
+  }
+
+  async get(scope: AccessScope, id: string): Promise<DocumentView> {
+    const row = await this.prisma.document.findUnique({
+      where: { id },
+      include: { ...summaryInclude, lines: { orderBy: { position: 'asc' }, include: { allocations: true } } },
+    });
+    if (!row) throw notFound('Document');
+    assertWarehouse(scope, row.warehouseId);
+    const allocations = row.lines.flatMap((l) => l.allocations);
+    const [products, cells, lots] = await Promise.all([
+      this.catalog.productsByIds([...new Set(row.lines.map((l) => l.productId))]),
+      this.catalog.cellsByIds([...new Set([...row.lines.map((l) => l.cellId), ...allocations.map((a) => a.cellId)].filter(Boolean) as string[])]),
+      this.ledger.lotsByIds(this.prisma, [...new Set([...row.lines.map((l) => l.lotId), ...allocations.map((a) => a.lotId)].filter(Boolean) as string[])]),
+    ]);
+    const product = new Map(products.map((p) => [p.id, p]));
+    const cell = new Map(cells.map((c) => [c.id, c]));
+    const lot = new Map(lots.map((l) => [l.id, l]));
+    return {
+      ...toSummary(row),
+      lines: row.lines.map((line) => {
+        const p = product.get(line.productId);
+        const l = line.lotId ? lot.get(line.lotId) : undefined;
+        return {
+          id: line.id,
+          position: line.position,
+          productId: line.productId,
+          sku: p?.sku ?? '',
+          productName: p?.name ?? '',
+          unit: line.unit,
+          isBatch: p?.isBatch ?? false,
+          cellId: line.cellId,
+          cellCode: line.cellId ? (cell.get(line.cellId)?.code ?? null) : null,
+          lotId: line.lotId,
+          lotNumber: l?.number ?? line.lotNumber,
+          expiresOn: l?.expiresOn ? isoDate(l.expiresOn) : line.expiresOn ? isoDate(line.expiresOn) : null,
+          qty: fmt(line.qty),
+          price: fmt(line.price),
+          allocations: line.allocations.map((a) => {
+            const al = lot.get(a.lotId);
+            return {
+              cellId: a.cellId,
+              cellCode: cell.get(a.cellId)?.code ?? '',
+              lotId: a.lotId,
+              lotNumber: al?.number ?? '',
+              expiresOn: al?.expiresOn ? isoDate(al.expiresOn) : null,
+              qty: fmt(a.qty),
+              auto: a.auto,
+            };
+          }),
+        };
+      }),
+    };
+  }
+
+  async list(scope: AccessScope, query: DocumentQuery): Promise<DocumentPage> {
+    if (query.warehouseId) assertWarehouse(scope, query.warehouseId);
+    const allowed = warehouseFilter(scope);
+    const limit = query.limit ?? 50;
+    const cursor = query.cursor ? this.decodeCursor(query.cursor) : undefined;
+    const rows = await this.prisma.document.findMany({
+      where: {
+        AND: [
+          { warehouseId: query.warehouseId ?? (allowed ? { in: allowed } : undefined) },
+          { type: query.type, status: query.status },
+          query.from || query.to
+            ? { date: { gte: query.from ? new Date(`${query.from}T00:00:00Z`) : undefined, lte: query.to ? new Date(`${query.to}T00:00:00Z`) : undefined } }
+            : {},
+          cursor
+            ? { OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] }
+            : {},
+        ],
+      },
+      include: summaryInclude,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    });
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    return {
+      items: page.map(toSummary),
+      nextCursor: rows.length > limit && last ? Buffer.from(JSON.stringify([last.createdAt.toISOString(), last.id])).toString('base64url') : null,
+    };
+  }
+
+  private decodeCursor(cursor: string): { createdAt: Date; id: string } {
+    try {
+      const [createdAt, id] = JSON.parse(Buffer.from(cursor, 'base64url').toString()) as [string, string];
+      return { createdAt: new Date(createdAt), id };
+    } catch {
+      throw badRequest('INVALID_CURSOR', 'The page cursor is invalid');
+    }
+  }
+
+  private async validateLines(type: DocumentType, warehouseId: string, lines: DocumentLineInput[]) {
+    const issues: LineIssue[] = [];
+    const [products, cells, lots] = await Promise.all([
+      this.catalog.productsByIds([...new Set(lines.map((l) => l.productId))]),
+      this.catalog.cellsByIds([...new Set(lines.map((l) => l.cellId).filter(Boolean) as string[])]),
+      this.ledger.lotsByIds(this.prisma, [...new Set(lines.map((l) => l.lotId).filter(Boolean) as string[])]),
+    ]);
+    const product = new Map(products.map((p) => [p.id, p]));
+    const cell = new Map(cells.map((c) => [c.id, c]));
+    const lot = new Map(lots.map((l) => [l.id, l]));
+    const result = lines.map((line, index) => {
+      const p = product.get(line.productId);
+      const issue = (code: string, message: string) => issues.push({ index, code, message });
+      if (!p) issue('UNKNOWN_PRODUCT', 'Product does not exist');
+      if (dec(line.qty).lte(0)) issue('QTY_NOT_POSITIVE', 'Quantity must be greater than zero');
+      if (p?.unit === 'PCS' && !dec(line.qty).isInteger()) issue('FRACTIONAL_PIECES', 'Pieces must be whole numbers');
+      if (line.cellId) {
+        const c = cell.get(line.cellId);
+        if (!c || c.warehouseId !== warehouseId || c.kind !== 'STORAGE') issue('CELL_NOT_IN_WAREHOUSE', 'Cell is not a storage cell of this warehouse');
+      } else if (type === 'RECEIPT') {
+        issue('CELL_REQUIRED', 'Choose the cell the goods go into');
+      }
+      if (line.lotId) {
+        const l = lot.get(line.lotId);
+        if (!l || l.productId !== line.productId) issue('LOT_NOT_OF_PRODUCT', 'Lot does not belong to this product');
+      }
+      return { ...line, unit: p?.unit ?? 'PCS' };
+    });
+    if (issues.length) throw badRequest('VALIDATION_FAILED', 'Some lines are invalid', { lines: issues });
+    return result;
+  }
+
+  private async insertLines(tx: Tx, documentId: string, lines: Array<DocumentLineInput & { unit: 'PCS' | 'KG' }>): Promise<void> {
+    if (!lines.length) return;
+    await tx.documentLine.createMany({
+      data: lines.map((line, position) => ({
+        documentId,
+        position,
+        productId: line.productId,
+        unit: line.unit,
+        cellId: line.cellId ?? null,
+        lotId: line.lotId ?? null,
+        lotNumber: line.lotNumber?.trim() || null,
+        expiresOn: line.expiresOn ? new Date(`${line.expiresOn}T00:00:00Z`) : null,
+        qty: line.qty,
+        price: line.price,
+      })),
+    });
+  }
+}

@@ -1,0 +1,50 @@
+import type { Decimal } from 'decimal.js';
+
+export type Unit = 'PCS' | 'KG';
+export type MovementKind =
+  | 'RECEIPT'
+  | 'SHIPMENT'
+  | 'CELL_MOVE'
+  | 'TRANSFER_SHIP'
+  | 'TRANSFER_RECEIVE'
+  | 'WRITE_OFF'
+  | 'ADJUSTMENT'
+  | 'DISCREPANCY'
+  | 'REVERSAL';
+export type MovementCategory = 'RECEIPT' | 'SHIPMENT' | 'WRITE_OFF' | 'TRANSFER_IN' | 'TRANSFER_OUT' | 'ADJUSTMENT' | 'INTERNAL';
+
+export type NewLot = { number: string; expiresOn: string | null; unitCost: Decimal; implicit: boolean };
+
+export interface InboundLine {
+  ref: string;
+  cellId: string;
+  productId: string;
+  unit: Unit;
+  qty: Decimal;
+  lot: { lotId: string } | NewLot;
+}
+
+export interface OutboundLine {
+  ref: string;
+  productId: string;
+  unit: Unit;
+  qty: Decimal;
+  cellId?: string | null;
+  lotId?: string | null;
+}
+
+export interface ApplyRequest {
+  documentId: string;
+  warehouseId: string;
+  kind: MovementKind;
+  category: MovementCategory;
+  inbound: InboundLine[];
+  outbound: OutboundLine[];
+}
+
+export interface LinePick {
+  cellId: string;
+  lotId: string;
+  qty: Decimal;
+  auto: boolean;
+}
