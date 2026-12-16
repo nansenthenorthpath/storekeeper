@@ -96,6 +96,8 @@ model User {
   claims             InventoryCell[]
   countAttempts      CountAttempt[]
   countHolds         CellCountHold[]
+  notifications Notification[]
+  importJobs ImportJob[]
 
   @@map("users")
 }
@@ -122,6 +124,10 @@ model Warehouse {
   productRows WarehouseProductStock[]
   inventories Inventory[]
   checkpoints CheckpointMark[]
+  notifications Notification[]
+  emailLogs EmailLog[]
+  lotAnnouncements LotExpiryAnnouncement[]
+  importJobs ImportJob[]
 
   @@map("warehouses")
 }
@@ -168,6 +174,8 @@ model Product {
   balances      StockBalance[]
   warehouseRows WarehouseProductStock[]
   countLines    CountLine[]
+  notifications Notification[]
+  importRows ImportRow[]
 
   @@unique([id, unit])
   @@map("products")
@@ -196,6 +204,7 @@ model Lot {
   balances   StockBalance[]
   lines      DocumentLine[]
   countLines CountLine[]
+  expiryAnnouncements LotExpiryAnnouncement[]
 
   @@unique([id, productId])
   @@map("lots")
@@ -239,6 +248,8 @@ model Document {
   movements         StockMovement[]
   reservations      Reservation[]
   inventory         Inventory?
+  importId String? @unique @map("import_id") @db.Uuid
+  importJob ImportJob? @relation(fields: [importId], references: [id], onDelete: SetNull)
 
   @@unique([type, warehouseId, year, number])
   @@index([warehouseId, createdAt(sort: Desc), id(sort: Desc)])
@@ -481,4 +492,104 @@ model TurnoverMonth {
 
   @@id([warehouseId, monthEnd, productId, category])
   @@map("turnover_monthly")
+}
+
+model OutboxEvent {
+  id          BigInt    @id @default(autoincrement())
+  type        String
+  payload     Json
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+
+  @@map("outbox")
+}
+
+model Notification {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  kind        String
+  warehouseId String    @map("warehouse_id") @db.Uuid
+  productId   String    @map("product_id") @db.Uuid
+  outboxId    BigInt    @map("outbox_id")
+  readAt      DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, outboxId])
+  @@map("notifications")
+}
+
+model EmailLog {
+  kind        String
+  warehouseId String    @map("warehouse_id") @db.Uuid
+  localDate   DateTime  @map("local_date") @db.Date
+  sentAt      DateTime  @default(now()) @map("sent_at") @db.Timestamptz(6)
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@id([kind, warehouseId, localDate])
+  @@map("email_log")
+}
+
+model LotExpiryAnnouncement {
+  warehouseId String    @map("warehouse_id") @db.Uuid
+  lotId       String    @map("lot_id") @db.Uuid
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  lot         Lot       @relation(fields: [lotId], references: [id], onDelete: Cascade)
+
+  @@id([warehouseId, lotId])
+  @@map("lot_expiry_announcements")
+}
+
+enum ImportStatus {
+  UPLOADED
+  PARSING
+  READY
+  FAILED
+}
+
+enum ImportRowStatus {
+  MATCHED
+  UNMATCHED
+  INVALID
+}
+
+model ImportJob {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  warehouseId   String       @map("warehouse_id") @db.Uuid
+  authorId      String       @map("author_id") @db.Uuid
+  filename      String
+  file          Bytes
+  status        ImportStatus @default(UPLOADED)
+  totalRows     Int          @default(0) @map("total_rows")
+  processedRows Int          @default(0) @map("processed_rows")
+  error         String?
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  warehouse     Warehouse    @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  author        User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  rows          ImportRow[]
+  document      Document?
+
+  @@map("import_jobs")
+}
+
+model ImportRow {
+  importId  String          @map("import_id") @db.Uuid
+  rowNumber Int             @map("row_number")
+  sku       String
+  barcode   String
+  name      String
+  qty       String
+  price     String
+  lotNumber String          @map("lot_number")
+  expiresOn String          @map("expires_on")
+  status    ImportRowStatus
+  reason    String?
+  productId String?         @map("product_id") @db.Uuid
+  job       ImportJob       @relation(fields: [importId], references: [id], onDelete: Cascade)
+  product   Product?        @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@id([importId, rowNumber])
+  @@map("import_rows")
 }
