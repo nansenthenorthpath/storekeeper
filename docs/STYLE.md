@@ -14,6 +14,8 @@ Before writing or changing any screen:
 4. Ship all four states (§9) and the accessibility rules (§10) in the same change.
 5. Run the guards and checks in §13–14 before asking for review.
 
+Interface text is English only; a unit test fails on Cyrillic in `apps/web/src`. References for the look: Apple Human Interface Guidelines (Materials, Typography, Layout, Motion) and Adopting Liquid Glass.
+
 ## 1. Principles
 
 - **Calm surfaces, loud data.** Neutral backgrounds; colour is spent on meaning (stock level, document status, expiry, errors), never on decoration.
@@ -44,9 +46,9 @@ File: `apps/web/src/shared/styles/tokens.css`. Components read tokens; they neve
   --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
 
   /* shape: concentric radii, outer > inner */
-  --r-window: 16px;   /* sheets, dialogs, floating panels */
-  --r-panel: 12px;    /* cards, count tiles, toasts */
-  --r-control: 8px;   /* buttons, inputs, selects */
+  --r-window: 24px;   /* top bar, sheets, dialogs, menus */
+  --r-panel: 16px;    /* cards, count tiles */
+  --r-control: 10px;  /* inputs, selects */
   --r-chip: 5px;      /* small tags */
   --r-pill: 999px;    /* status pills, segmented controls */
 
@@ -149,28 +151,28 @@ Never use pure `#000` or `#fff` for backgrounds or body text.
 
 ### 3.2 Domain status map
 
-All status colours are decided in `apps/web/src/shared/lib/status.ts`, which returns `{ tone, label }` (label from the locale file). Components render a `Pill` with that result and nothing else.
+All status colours are decided in `apps/web/src/shared/lib/status.ts`, which returns `{ tone, label }` (label from `shared/i18n/text.ts`). Components render a `Pill` with that result and nothing else.
 
 | Subject | Value | Tone | Label (uk) |
 | --- | --- | --- | --- |
-| Stock (`stockStatus`) | `available ≤ 0` | danger | Немає |
-| | `belowMin` from the API (`on_hand < min_qty`, kept by the ledger trigger) | warn | Мало |
-| | otherwise | ok | В наявності |
-| | in transit to this warehouse > 0 (extra pill) | neutral | В дорозі |
-| | reserved > 0 (extra pill) | neutral | Резерв |
-| Expiry (`expiryStatus`, dates in the warehouse time zone) | expired | danger | Прострочено |
-| | expires within the warning window (setting, default 30 days) | warn | Спливає |
+| Stock (`stockStatus`) | `available ≤ 0` | danger | Out of stock |
+| | `belowMin` from the API (`on_hand < min_qty`, kept by the ledger trigger) | warn | Low |
+| | otherwise | ok | In stock |
+| | in transit to this warehouse > 0 (extra pill) | neutral | In transit |
+| | reserved > 0 (extra pill) | neutral | Reserved |
+| Expiry (`expiryStatus`, dates in the warehouse time zone) | expired | danger | Expired |
+| | expires within the warning window (setting, default 30 days) | warn | Expiring |
 | | otherwise | — | no pill |
-| Document (`documentStatus`) | DRAFT | neutral | Чернетка |
-| | RESERVED | neutral | Зарезервовано |
-| | PENDING_APPROVAL | warn | Очікує погодження |
-| | IN_TRANSIT | neutral | В дорозі |
-| | POSTED | ok | Проведено |
-| | CANCELLED | neutral, text struck through | Скасовано |
-| Cell | blocked by admin | danger | Заблоковано |
-| | count hold | warn | Інвентаризація |
-| Count line | matches | ok | Збігається |
-| | discrepancy | warn | Розбіжність |
+| Document (`documentStatus`) | DRAFT | neutral | Draft |
+| | RESERVED | neutral | Reserved |
+| | PENDING_APPROVAL | warn | Awaiting approval |
+| | IN_TRANSIT | neutral | In transit |
+| | POSTED | ok | Posted |
+| | CANCELLED | neutral, text struck through | Reversed |
+| Cell | blocked by admin | danger | Blocked |
+| | count hold | warn | Count hold |
+| Count line | matches | ok | Matches |
+| | discrepancy | warn | Discrepancy |
 
 The "low" boundary is the ledger's, not a UI choice: the UI never recomputes `belowMin`. Status always appears as a tinted pill: `-soft` background, full-strength text, no border. Never rely on colour alone: every pill has a word, and the danger and warn pills also carry a 12 px icon.
 
@@ -226,7 +228,10 @@ One primitive renders glass (`shared/styles/glass.css` + `shared/ui/Glass.tsx`);
 }
 ```
 
-- Glass only on floating layers. Never on cards, table rows, document lines or count tiles.
+- Glass only on floating layers. Never on cards, table rows, document lines or count tiles (Apple HIG, Materials: no Liquid Glass in the content layer).
+- Surfaces that carry text over scrolling content (top bar, menus, dialogs, toasts) add `.glass-strong`, the more opaque fill.
+- The sticky top bar is always one of the budget's surfaces. At most two toasts exist at a time and a phone shows only the newest, so bar + menu or dialog + toasts stays within budget.
+- An element with `backdrop-filter` is a backdrop root: glass nested inside it cannot blur the page. The top bar therefore draws its material as a sibling layer behind its content.
 - Budget: at most 4 visible glass surfaces on desktop, 3 on a phone.
 - User setting with three levels (glass, frosted, solid), stored in `localStorage` as `storekeeper.surface`, applied as `data-surface` on `<html>`. Phones used on the warehouse floor default to solid.
 - Text on glass must pass AA against the darkest and lightest content that can scroll under it; when in doubt use `--glass-fill-strong`.
@@ -264,25 +269,27 @@ export const shake = { x: [0, -6, 6, -4, 4, 0], transition: { duration: 0.32 } }
 
 ## 8. Component styles
 
-**Buttons.** Height `--h-control` (`--h-control-touch` on phones), `--r-control`, 13 px / 500.
-- Primary: `--accent` background, `--accent-ink` text, hover `--accent-strong`, press `scale(0.97)`. One primary per view ("Провести" in the document editor).
-- Secondary: `--surface`, `inset 0 0 0 1px var(--line-strong)` ("Зберегти чернетку").
+**Buttons.** Height `--h-control` (`--h-control-touch` on phones), capsule (`--r-pill`), 13 px / 500.
+- Primary: `--accent` background, `--accent-ink` text, hover `--accent-strong`, press `scale(0.97)`. One primary per view ("Post" in the document editor).
+- Secondary: `--fill`, hover `--fill-hover` ("Save draft").
 - Ghost: transparent, hover `color-mix(in srgb, var(--text-1) 7%, transparent)`.
 - Destructive: `--danger` text on `--danger-soft`; solid red only inside a confirm dialog (deleting a draft, cancelling a document, write-off).
 - Busy: a 14 px spinner replaces the label's leading space; width does not change.
-- Icon buttons are square (32 or 22 px) and always have an accessible name ("Видалити рядок").
+- Icon buttons are square (32 or 22 px) and always have an accessible name ("Delete line").
 
 **Inputs and selects.** Height `--h-control`, `--surface`, `inset 0 0 0 1px var(--line-strong)`, focus 2 px solid `--accent` outline. Placeholder in `--text-3`. Invalid: inset `--danger` line, `aria-invalid`, and the message below in 12 px `--danger` with `role="alert"` only when it appears after an action.
 - Selects use `appearance: none` with a custom 12 px chevron and `padding-right: calc(var(--s-3) + 22px)`.
 - Quantity inputs: tabular, right-aligned, unit suffix in `--text-3`, `inputmode="decimal"` for weight units and `"numeric"` for pieces.
-- Every input has an accessible name; in document lines it includes the line number ("Кількість, рядок 3").
+- Every input has an accessible name; in document lines it includes the line number ("Quantity, line 3").
 
-**Product search / scan field.** Full-width input with a leading 16 px barcode icon. Results in a floating list (`--e3`, `--r-panel`) with SKU in mono `--text-3`, name 14 / 500, unit and "партійний" in 12 px `--text-3`. The field keeps focus after every scan.
+**Product search / scan field.** Full-width input with a leading 16 px barcode icon. Results in a floating list (`--e3`, `--r-panel`) with SKU in mono `--text-3`, name 14 / 500, unit and "lot tracked" in 12 px `--text-3`. The field keeps focus after every scan.
 
 **Status pills.** `--r-pill`, 12 px / 600, padding `1px 7px`, `-soft` background, strong text, optional 8 px dot or 12 px icon in the same colour.
 
+**Phone (≤ 720 px).** Navigation is a floating glass tab bar at the bottom (icon + label) and the top row is not glass. Tables with the `cards` class become stacked rows; the documents list is a compact list where the whole row opens the document. Create actions collapse into one "New document" button and filters into a "Filters" button with the number of active filters. Every list has a row limit (10 by default, or 20 / 50 / 100). Stacked rows have variable height: virtualising the 500-line editor must measure rows on phones instead of assuming the fixed desktop height.
+
 **Data tables** (stock, documents, document lines). Rows `--h-row`, 14 px, header 12 px / 600 uppercase `--text-3` with sticky position, hover row `--surface-2`, selected row `--accent-soft`, numbers right-aligned and tabular. Fixed row height so virtualisation stays exact. Keyboard focus: the same 2 px accent outline.
-- **Line with a posting error:** row background `--danger-soft`, the message under the product name in 12 px `--danger` with an icon ("Не вистачає: потрібно 999, доступно 25"). No red border around the row.
+- **Line with a posting error:** row background `--danger-soft`, the message under the product name in 12 px `--danger` with an icon ("Not enough: need 999, available 25"). No red border around the row.
 - **Expandable rows** (lots under a stock row): chevron ghost button with an accessible name, child rows indented by `--s-6` on `--surface-2`.
 
 **Document header.** Type and number as the page title (20 / 600; number in mono), status pill next to it, meta line (date in the warehouse time zone, author, posting time) in 12 px `--text-3`.
@@ -291,9 +298,9 @@ export const shake = { x: [0, -6, 6, -4, 4, 0], transition: { duration: 0.32 } }
 
 **Count tile** (phone inventory, step 5). `--surface`, `--r-panel`, padding 12, `--e1`, hover/press `--e2`. Cell code in mono 16 / 600, product name 14 / 500 (two lines max), counted quantity 24 / 600 tabular, count line pill. No glass, no gradient, no coloured border stripe.
 
-**Dialogs, sheets, panels.** `--r-window`, `--e3` or glass, title 20 / 600, body 14. Action row: primary rightmost, separated by `1px var(--line)`. Escape closes; focus returns to the opener.
+**Dialogs, sheets, panels.** `ConfirmDialog` on a native `<dialog>` with `showModal()`; never `window.confirm`. Strong glass, `--r-window`, title 20 / 600, body 14, `--scrim` backdrop. Focus starts on the safe choice, Escape cancels, focus returns to the opener. On phones it sits at the bottom as a sheet with stacked buttons.
 
-**Toasts.** `--surface`, `--r-panel`, `--e3`, 14 px, bottom right (bottom centre on phones, above the scan field). Durations: 4.5 s, errors 6 s, with an undo 8 s. Identical messages are suppressed for 4 s. Errors show a 16 px warning icon in `--danger`. Toasts are `role="status"` (errors `role="alert"`), never take focus and never cover the primary action. No coloured side stripe, no countdown bar.
+**Toasts.** Strong glass, `--r-window`, 14 px, bottom right (bottom centre on phones, above the scan field). Durations: 4.5 s, errors 6 s, with an undo 8 s. Identical messages are suppressed for 4 s. Errors show a 16 px warning icon in `--danger`. Toasts are `role="status"` (errors `role="alert"`), never take focus and never cover the primary action. No coloured side stripe, no countdown bar.
 
 **Banners vs toasts.** A failure the user must fix before continuing (a posting refused with failing lines, a stale version) is a banner pinned above the form and stays until resolved. Anything transient (unknown barcode, saved draft, network blip) is a toast.
 
@@ -306,8 +313,8 @@ export const shake = { x: [0, -6, 6, -4, 4, 0], transition: { duration: 0.32 } }
 Every screen and data block has all four:
 
 - **Loading:** skeleton blocks shaped like the content (table skeletons keep `--h-row`), animated between `--skeleton-a` and `--skeleton-b` over 1.4 s. A spinner only inside a pressed button.
-- **Empty:** one sentence saying what will appear and one primary action. For example: "Документів ще немає. Створіть надходження або відвантаження." / "За цим фільтром залишків немає. Скиньте фільтр." No illustrations.
-- **Error:** what failed in plain words and a "Спробувати ще" button; the rest of the screen keeps working. API errors are rendered through `shared/api-client/error-text.ts`, never the raw server message.
+- **Empty:** one sentence saying what will appear and one primary action. For example: "No documents yet. Create a receipt or a shipment." / "No stock matches this filter. Скиньте фільтр." No illustrations.
+- **Error:** what failed in plain words and a "Try again" button; the rest of the screen keeps working. API errors are rendered through `shared/api-client/error-text.ts`, never the raw server message.
 - **Offline:** a quiet banner in `--surface-2` saying data is read-only until the connection returns. Post, save and delete are disabled with the reason in their tooltip. Scans still add lines to an unsaved draft locally.
 
 ## 10. Accessibility
@@ -317,8 +324,8 @@ Every screen and data block has all four:
 - Focus ring: `2px solid var(--accent)` with 2 px offset on every interactive element, via `:focus-visible`.
 - Touch targets ≥ 44 × 44 px on phones.
 - Respect `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast: more` and the OS light/dark setting by default.
-- All strings come from locale files (`shared/i18n/uk.ts` now; `en.ts` when added). Layouts survive 30 % longer strings without clipping.
-- The scan field and per-line errors are announced: added lines through a polite live region ("Додано: Чай 500 г, 3 шт"), posting errors through the banner's `role="alert"`.
+- Interface text is English only; shared labels live in `shared/i18n/text.ts`. Layouts survive 30 % longer strings without clipping.
+- The scan field and per-line errors are announced: added lines through a polite live region ("Added: Tea 500 g, line 3"), posting errors through the banner's `role="alert"`.
 
 ## 11. Reject in review
 
@@ -328,7 +335,7 @@ Every screen and data block has all four:
 - a coloured left stripe on cards, rows or toasts, countdown bars on toasts;
 - uniform radius and shadow on everything;
 - hero headers on every page, three equal feature cards, dashboards of fake metrics;
-- "Ласкаво просимо!", exclamation marks, placeholder copy ("Lorem", "Товар 1", "Іван Іванов", example.com);
+- "Welcome!", exclamation marks, placeholder copy ("Lorem", "Product 1", "John Doe", example.com);
 - pure black or pure white surfaces;
 - colour-coding by role or warehouse.
 
@@ -340,12 +347,13 @@ Target layout in `apps/web/src/shared/`:
 styles/tokens.css   §2
 styles/base.css     reset, body font, :focus-visible, .num, reduced-motion block
 styles/glass.css    §6
-ui/                 Button, IconButton, Input, QuantityInput, Select, Pill, Glass, Dialog, Sheet,
-                    Toast (+ useToast), Banner, Skeleton, EmptyState, ErrorState, Avatar, DataTable
+styles/ui.css       buttons, inputs, selects, tables, banners and states as classes (.btn, .field, .table-wrap, .banner, .state, .skeleton)
+ui/                 Pill, Glass, Toast (+ useToast), QueryState (skeleton, empty, error), AppearanceMenu;
+                    components are added only where there is behaviour, not for what a class can do
 ui/motion.ts        §7
 lib/status.ts       stockStatus, expiryStatus, documentStatus, cellStatus, countLineStatus
-lib/preferences.ts  theme, surface, locale in localStorage (storekeeper.theme / .surface / .locale)
-i18n/uk.ts          all strings
+lib/preferences.ts  theme and surface in localStorage (storekeeper.theme / .surface)
+i18n/text.ts        shared labels
 ```
 
 Order:
@@ -370,12 +378,12 @@ grep -rnE "#[0-9a-fA-F]{3,8}\b|rgb\(" --include='*.css' --include='*.tsx' --incl
 # backdrop-filter outside the glass file (should print nothing)
 grep -rn "backdrop-filter" . | grep -v "styles/glass.css"
 # placeholder and generic copy (should print nothing)
-grep -rniE "lorem|ipsum|john doe|іван іванов|example\.com|coming soon|ласкаво просимо|товар [0-9]+\b" .
+grep -rniE "lorem|ipsum|john doe|example\.com|coming soon" .
 # status colour decided outside status.ts (should print nothing)
 grep -rnE "var\(--(ok|warn|danger|neutral)" --include='*.tsx' . | grep -v "shared/ui/Pill"
 ```
 
-Manual matrix: each screen at 1440 px and 390 px, light and dark, every locale.
+Manual matrix: each screen at 1440 px and 390 px, light and dark.
 
 | Check | Pass when |
 | --- | --- |
@@ -390,7 +398,7 @@ Manual matrix: each screen at 1440 px and 390 px, light and dark, every locale.
 | Reject list | nothing from §11 |
 | Motion | animations stop with reduced motion on |
 
-Record findings in `docs/audit/<date>.md` (screen, viewport, theme, locale, issue, fix) and close them before release.
+Record findings in `docs/audit/<date>.md` (screen, viewport, theme, issue, fix) and close them before release.
 
 ## 14. How to test it
 
@@ -446,24 +454,23 @@ test('solid surface and reduced motion are respected', async ({ page }) => {
 });
 ```
 
-When a second locale exists, the accessibility loop also iterates over locales.
 
 **Visual snapshots.** Document editor with lines and a failing line, documents list, stock table with expanded lots: `toHaveScreenshot` in light and dark, masking dates and user names, `maxDiffPixelRatio: 0.02`, `animations: 'disabled'`. Commit references; update only on purpose after reviewing the diff. Generate them on the same machine type (CI image) that checks them.
 
 **Copy and layout.** One spec visits every screen and fails on the §13 placeholder list; one checks no element overflows horizontally at 390 px.
 
 Lessons from task2 that keep these stable:
-- Register `addInitScript` for theme and locale in the test that needs them; a later one wins on reload, so register overrides after defaults.
+- Register `addInitScript` for theme in the test that needs them; a later one wins on reload, so register overrides after defaults.
 - Wait for the option you will act on (`await expect(option).toBeVisible()`) before pressing Enter.
 - Type scans with `page.keyboard.type(code, { delay: 5 })` followed by Enter to mimic a scanner; never use `fill` for the scan field.
-- Pick elements by role and accessible name inside the region you mean (`page.getByRole('row', { name: /SKU-00002/ }).getByRole('textbox', { name: /Кількість/ })`), not globally.
+- Pick elements by role and accessible name inside the region you mean (`page.getByRole('row', { name: /SKU-00002/ }).getByRole('textbox', { name: /Quantity/ })`), not globally.
 
 ### End to end (UI over real API and database)
 
-- **Stock status follows the ledger.** Through the API: set `minQty` 10 for a product, post a receipt of 12. The stock row shows "В наявності" with the ok tone. Post a shipment of 5 → 7 < 10 → "Мало" with the warn tone. Ship the remaining 7 → "Немає" with the danger tone.
+- **Stock status follows the ledger.** Through the API: set `minQty` 10 for a product, post a receipt of 12. The stock row shows "In stock" with the ok tone. Post a shipment of 5 → 7 < 10 → "Low" with the warn tone. Ship the remaining 7 → "Out of stock" with the danger tone.
 - **Posting refusal is shown where it is fixed.** Post a shipment of more than is available: the banner reads the localized summary, the failing line has `--danger-soft` background and the requested/available message, other lines and the form values are unchanged, stock is unchanged.
 - **Scanning.** Type ten barcodes back to back into the scan field: ten scans are applied in order (repeats increment), focus stays in the field, an unknown code produces a toast and a shake and the next scan still works.
 - **Preferences persist.** Switch to dark and solid, reload: `data-theme="dark"`, `data-surface="solid"` on `<html>`, no `backdrop-filter` on any element.
-- **Loading, empty, error.** Intercept `/api/stock` to delay, return an empty page, then fail: expect the skeleton, the empty message with its action, then the error state with "Спробувати ще".
+- **Loading, empty, error.** Intercept `/api/stock` to delay, return an empty page, then fail: expect the skeleton, the empty message with its action, then the error state with "Try again".
 
 Unit tests run on every commit; Playwright and end-to-end on every pull request; the §13 audit before each release.

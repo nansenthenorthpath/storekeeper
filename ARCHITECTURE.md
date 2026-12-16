@@ -711,6 +711,7 @@ Steps 0 and 1 map to these branches:
 | #8 | `docs/8-readme` | README, contributing guide, templates |
 | #9 | `feat/9-expiry-blocking-writeoff-reversal` | step 2: expiry, blocked cells, cell moves, write-off approval, reversal, page baseline |
 | #10 | `feat/10-reservations-transfers` | step 3: reservations with automatic release, transfers, discrepancy acts, worker |
+| #11 | `feat/11-style-system` | step 4, first half: style system and Liquid Glass pass, themes, branding, phone layout, English-only interface, list filters and row limits, browser UI tests |
 
 ## 18. Frontend notes for the hard requirements
 
@@ -722,7 +723,7 @@ Visual design (tokens, components, states, accessibility, UI tests) is specified
 | 500+ lines without lag | TanStack Virtual; each row subscribes only to its own fields; totals are derived with memoisation |
 | Draft autosave | debounced `PATCH` with `version`; one request in flight, the latest state is sent next; `409` on a stale version offers reload |
 | Stock changed while posting | the `409` details map to line ids; failing rows are highlighted with the new available quantity; form state is untouched |
-| Units and locale | quantity input takes its step and precision from the product unit, accepts `,` and `.`, holds a string; display through `Intl` with `uk-UA` |
+| Units and locale | quantity input takes its step and precision from the product unit, accepts `,` and `.`, holds a string; display through `Intl` with `en-GB` (the interface is English only) |
 | Filters in URL | router search params are the only state for stock and document filters and are part of the query key |
 
 ## 19. Traceability
