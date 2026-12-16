@@ -1971,6 +1971,700 @@
           "inventory"
         ]
       }
+    },
+    "/api/reports/stock-at": {
+      "get": {
+        "operationId": "ReportsController_stockAt",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "required": false,
+            "in": "query",
+            "description": "ISO instant, defaults to now",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockAtReport"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/turnover": {
+      "get": {
+        "operationId": "ReportsController_turnover",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "required": false,
+            "in": "query",
+            "description": "ISO instant, defaults to now",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnoverReport"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/expiring": {
+      "get": {
+        "operationId": "ReportsController_expiring",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "required": false,
+            "in": "query",
+            "description": "ISO instant, defaults to now",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpiringReport"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/below-min": {
+      "get": {
+        "operationId": "ReportsController_belowMin",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "required": false,
+            "in": "query",
+            "description": "ISO instant, defaults to now",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BelowMinReport"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/stock-at/csv": {
+      "get": {
+        "operationId": "ReportsController_stockAtCsv",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "required": false,
+            "in": "query",
+            "description": "ISO instant, defaults to now",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/turnover/csv": {
+      "get": {
+        "operationId": "ReportsController_turnoverCsv",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "required": false,
+            "in": "query",
+            "description": "ISO instant, defaults to now",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/expiring/csv": {
+      "get": {
+        "operationId": "ReportsController_expiringCsv",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "required": false,
+            "in": "query",
+            "description": "ISO instant, defaults to now",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reports/below-min/csv": {
+      "get": {
+        "operationId": "ReportsController_belowMinCsv",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "required": false,
+            "in": "query",
+            "description": "ISO instant, defaults to now",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/reconciliation": {
+      "get": {
+        "operationId": "ReconciliationController_run",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "reconciliation"
+        ]
+      }
     }
   },
   "info": {
@@ -3704,6 +4398,389 @@
         },
         "required": [
           "attemptId"
+        ]
+      },
+      "ValueTotals": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "StockAtRow": {
+        "type": "object",
+        "properties": {
+          "warehouse": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "PCS",
+              "KG"
+            ]
+          },
+          "lotNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "qty": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "inTransit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "warehouse",
+          "productId",
+          "sku",
+          "name",
+          "unit",
+          "lotNumber",
+          "qty",
+          "value",
+          "inTransit"
+        ]
+      },
+      "StockAtReport": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ValueTotals"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockAtRow"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "totals",
+          "rows"
+        ]
+      },
+      "TurnoverTotals": {
+        "type": "object",
+        "properties": {
+          "opening": {
+            "type": "string"
+          },
+          "receipts": {
+            "type": "string"
+          },
+          "shipments": {
+            "type": "string"
+          },
+          "writeOffs": {
+            "type": "string"
+          },
+          "transfersIn": {
+            "type": "string"
+          },
+          "transfersOut": {
+            "type": "string"
+          },
+          "adjustments": {
+            "type": "string"
+          },
+          "closing": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "opening",
+          "receipts",
+          "shipments",
+          "writeOffs",
+          "transfersIn",
+          "transfersOut",
+          "adjustments",
+          "closing"
+        ]
+      },
+      "QtyAmount": {
+        "type": "object",
+        "properties": {
+          "qty": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "qty",
+          "amount"
+        ]
+      },
+      "TurnoverRow": {
+        "type": "object",
+        "properties": {
+          "warehouse": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "PCS",
+              "KG"
+            ]
+          },
+          "opening": {
+            "$ref": "#/components/schemas/QtyAmount"
+          },
+          "receipts": {
+            "$ref": "#/components/schemas/QtyAmount"
+          },
+          "shipments": {
+            "$ref": "#/components/schemas/QtyAmount"
+          },
+          "writeOffs": {
+            "$ref": "#/components/schemas/QtyAmount"
+          },
+          "transfersIn": {
+            "$ref": "#/components/schemas/QtyAmount"
+          },
+          "transfersOut": {
+            "$ref": "#/components/schemas/QtyAmount"
+          },
+          "adjustments": {
+            "$ref": "#/components/schemas/QtyAmount"
+          },
+          "closing": {
+            "$ref": "#/components/schemas/QtyAmount"
+          }
+        },
+        "required": [
+          "warehouse",
+          "sku",
+          "name",
+          "unit",
+          "opening",
+          "receipts",
+          "shipments",
+          "writeOffs",
+          "transfersIn",
+          "transfersOut",
+          "adjustments",
+          "closing"
+        ]
+      },
+      "TurnoverReport": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TurnoverTotals"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TurnoverRow"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "totals",
+          "rows"
+        ]
+      },
+      "ExpiringRow": {
+        "type": "object",
+        "properties": {
+          "warehouse": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "PCS",
+              "KG"
+            ]
+          },
+          "lotNumber": {
+            "type": "string"
+          },
+          "expiresOn": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "warehouse",
+          "sku",
+          "name",
+          "unit",
+          "lotNumber",
+          "expiresOn",
+          "qty",
+          "value"
+        ]
+      },
+      "ExpiringReport": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ValueTotals"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpiringRow"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "totals",
+          "rows"
+        ]
+      },
+      "BelowMinRow": {
+        "type": "object",
+        "properties": {
+          "warehouse": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "PCS",
+              "KG"
+            ]
+          },
+          "available": {
+            "type": "string"
+          },
+          "minQty": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "warehouse",
+          "productId",
+          "sku",
+          "name",
+          "unit",
+          "available",
+          "minQty",
+          "missing"
+        ]
+      },
+      "BelowMinReport": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BelowMinRow"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "rows"
+        ]
+      },
+      "BalanceDifference": {
+        "type": "object",
+        "properties": {
+          "cellId": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "lotId": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "string"
+          },
+          "movements": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cellId",
+          "productId",
+          "lotId",
+          "balance",
+          "movements"
+        ]
+      },
+      "ReconciliationView": {
+        "type": "object",
+        "properties": {
+          "differences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BalanceDifference"
+            }
+          }
+        },
+        "required": [
+          "differences"
         ]
       }
     }

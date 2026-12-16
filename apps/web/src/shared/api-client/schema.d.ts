@@ -644,6 +644,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/stock-at": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_stockAt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/turnover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_turnover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/expiring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_expiring"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/below-min": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_belowMin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/stock-at/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_stockAtCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/turnover/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_turnoverCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/expiring/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_expiringCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/below-min/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_belowMinCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReconciliationController_run"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1083,6 +1227,101 @@ export interface components {
         };
         ChooseAttemptDto: {
             attemptId: string;
+        };
+        ValueTotals: {
+            value: string;
+        };
+        StockAtRow: {
+            warehouse: string;
+            productId: string;
+            sku: string;
+            name: string;
+            /** @enum {string} */
+            unit: "PCS" | "KG";
+            lotNumber: string | null;
+            qty: string;
+            value: string;
+            inTransit: string;
+        };
+        StockAtReport: {
+            total: number;
+            totals: components["schemas"]["ValueTotals"];
+            rows: components["schemas"]["StockAtRow"][];
+        };
+        TurnoverTotals: {
+            opening: string;
+            receipts: string;
+            shipments: string;
+            writeOffs: string;
+            transfersIn: string;
+            transfersOut: string;
+            adjustments: string;
+            closing: string;
+        };
+        QtyAmount: {
+            qty: string;
+            amount: string;
+        };
+        TurnoverRow: {
+            warehouse: string;
+            sku: string;
+            name: string;
+            /** @enum {string} */
+            unit: "PCS" | "KG";
+            opening: components["schemas"]["QtyAmount"];
+            receipts: components["schemas"]["QtyAmount"];
+            shipments: components["schemas"]["QtyAmount"];
+            writeOffs: components["schemas"]["QtyAmount"];
+            transfersIn: components["schemas"]["QtyAmount"];
+            transfersOut: components["schemas"]["QtyAmount"];
+            adjustments: components["schemas"]["QtyAmount"];
+            closing: components["schemas"]["QtyAmount"];
+        };
+        TurnoverReport: {
+            total: number;
+            totals: components["schemas"]["TurnoverTotals"];
+            rows: components["schemas"]["TurnoverRow"][];
+        };
+        ExpiringRow: {
+            warehouse: string;
+            sku: string;
+            name: string;
+            /** @enum {string} */
+            unit: "PCS" | "KG";
+            lotNumber: string;
+            expiresOn: string;
+            qty: string;
+            value: string;
+        };
+        ExpiringReport: {
+            total: number;
+            totals: components["schemas"]["ValueTotals"];
+            rows: components["schemas"]["ExpiringRow"][];
+        };
+        BelowMinRow: {
+            warehouse: string;
+            productId: string;
+            sku: string;
+            name: string;
+            /** @enum {string} */
+            unit: "PCS" | "KG";
+            available: string;
+            minQty: string;
+            missing: string;
+        };
+        BelowMinReport: {
+            total: number;
+            rows: components["schemas"]["BelowMinRow"][];
+        };
+        BalanceDifference: {
+            cellId: string;
+            productId: string;
+            lotId: string;
+            balance: string;
+            movements: string;
+        };
+        ReconciliationView: {
+            differences: components["schemas"]["BalanceDifference"][];
         };
     };
     responses: never;
@@ -2220,6 +2459,249 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryView"];
+                };
+            };
+        };
+    };
+    ReportsController_stockAt: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                /** @description ISO instant, defaults to now */
+                at?: string;
+                from?: string;
+                /** @description Inclusive */
+                to?: string;
+                days?: number;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAtReport"];
+                };
+            };
+        };
+    };
+    ReportsController_turnover: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                /** @description ISO instant, defaults to now */
+                at?: string;
+                from?: string;
+                /** @description Inclusive */
+                to?: string;
+                days?: number;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnoverReport"];
+                };
+            };
+        };
+    };
+    ReportsController_expiring: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                /** @description ISO instant, defaults to now */
+                at?: string;
+                from?: string;
+                /** @description Inclusive */
+                to?: string;
+                days?: number;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiringReport"];
+                };
+            };
+        };
+    };
+    ReportsController_belowMin: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                /** @description ISO instant, defaults to now */
+                at?: string;
+                from?: string;
+                /** @description Inclusive */
+                to?: string;
+                days?: number;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BelowMinReport"];
+                };
+            };
+        };
+    };
+    ReportsController_stockAtCsv: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                /** @description ISO instant, defaults to now */
+                at?: string;
+                from?: string;
+                /** @description Inclusive */
+                to?: string;
+                days?: number;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReportsController_turnoverCsv: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                /** @description ISO instant, defaults to now */
+                at?: string;
+                from?: string;
+                /** @description Inclusive */
+                to?: string;
+                days?: number;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReportsController_expiringCsv: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                /** @description ISO instant, defaults to now */
+                at?: string;
+                from?: string;
+                /** @description Inclusive */
+                to?: string;
+                days?: number;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReportsController_belowMinCsv: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                /** @description ISO instant, defaults to now */
+                at?: string;
+                from?: string;
+                /** @description Inclusive */
+                to?: string;
+                days?: number;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReconciliationController_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationView"];
                 };
             };
         };
