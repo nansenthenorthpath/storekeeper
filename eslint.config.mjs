@@ -11,6 +11,8 @@ const moduleDeps = {
   inventory: ['catalog', 'ledger', 'documents'],
   reporting: ['catalog'],
   reconciliation: [],
+  notifications: ['catalog', 'identity', 'ledger'],
+  imports: ['catalog', 'documents'],
 };
 
 const apiModuleRules = Object.entries(moduleDeps).map(([name, deps]) => ({

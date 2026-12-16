@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AllExceptionsFilter } from '../common/errors/all-exceptions.filter';
@@ -21,7 +22,8 @@ export function buildOpenApi(app: INestApplication): OpenAPIObject {
 
 export async function createApp(): Promise<INestApplication> {
   const env = loadEnv();
-  const app = await NestFactory.create(AppModule.register(env), { logger: ['error', 'warn', 'log'] });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.register(env), { logger: ['error', 'warn', 'log'] });
+  app.useBodyParser('json', { limit: '5mb' });
   app.use(helmet({ contentSecurityPolicy: false }));
   app.enableCors({ origin: env.CORS_ORIGINS.split(',').map((o) => o.trim()) });
   app.setGlobalPrefix('api');
