@@ -72,7 +72,9 @@ model User {
   passwordHash String                @map("password_hash")
   role         Role
   assignments  WarehouseAssignment[]
-  documents    Document[]
+  documents    Document[]            @relation("author")
+  approved     Document[]            @relation("approver")
+  cancelled    Document[]            @relation("canceller")
 
   @@map("users")
 }
@@ -111,6 +113,8 @@ model Cell {
   warehouse   Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   movements   StockMovement[]
   balances    StockBalance[]
+  lines       DocumentLine[]  @relation("lineCell")
+  targetLines DocumentLine[]  @relation("lineTarget")
 
   @@unique([warehouseId, code])
   @@unique([id, warehouseId])
@@ -181,6 +185,10 @@ model Document {
   date              DateTime        @db.Date
   authorId          String          @map("author_id") @db.Uuid
   approvedBy        String?         @map("approved_by") @db.Uuid
+  approvedAt        DateTime?       @map("approved_at") @db.Timestamptz(6)
+  reviewNote        String?         @map("review_note")
+  cancelledBy       String?         @map("cancelled_by") @db.Uuid
+  cancelledAt       DateTime?       @map("cancelled_at") @db.Timestamptz(6)
   reason            String?
   cancelReason      String?         @map("cancel_reason")
   comment           String?
@@ -190,7 +198,9 @@ model Document {
   postedAt          DateTime?       @map("posted_at") @db.Timestamptz(6)
   warehouse         Warehouse       @relation("source", fields: [warehouseId], references: [id], onDelete: Restrict)
   targetWarehouse   Warehouse?      @relation("target", fields: [targetWarehouseId], references: [id], onDelete: Restrict)
-  author            User            @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  author            User            @relation("author", fields: [authorId], references: [id], onDelete: Restrict)
+  approver          User?           @relation("approver", fields: [approvedBy], references: [id], onDelete: Restrict)
+  canceller         User?           @relation("canceller", fields: [cancelledBy], references: [id], onDelete: Restrict)
   parent            Document?       @relation("children", fields: [parentId], references: [id], onDelete: Restrict)
   children          Document[]      @relation("children")
   lines             DocumentLine[]
@@ -203,21 +213,24 @@ model Document {
 }
 
 model DocumentLine {
-  id          String           @id @default(uuid()) @db.Uuid
-  documentId  String           @map("document_id") @db.Uuid
-  position    Int
-  productId   String           @map("product_id") @db.Uuid
-  unit        Unit
-  cellId      String?          @map("cell_id") @db.Uuid
-  lotId       String?          @map("lot_id") @db.Uuid
-  lotNumber   String?          @map("lot_number")
-  expiresOn   DateTime?        @map("expires_on") @db.Date
-  qty         Decimal          @db.Decimal(14, 3)
-  price       Decimal          @db.Decimal(14, 2)
-  document    Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  product     Product          @relation(fields: [productId, unit], references: [id, unit], onDelete: Restrict)
-  lot         Lot?             @relation(fields: [lotId], references: [id], onDelete: Restrict)
-  allocations LineAllocation[]
+  id           String           @id @default(uuid()) @db.Uuid
+  documentId   String           @map("document_id") @db.Uuid
+  position     Int
+  productId    String           @map("product_id") @db.Uuid
+  unit         Unit
+  cellId       String?          @map("cell_id") @db.Uuid
+  targetCellId String?          @map("target_cell_id") @db.Uuid
+  lotId        String?          @map("lot_id") @db.Uuid
+  lotNumber    String?          @map("lot_number")
+  expiresOn    DateTime?        @map("expires_on") @db.Date
+  qty          Decimal          @db.Decimal(14, 3)
+  price        Decimal          @db.Decimal(14, 2)
+  document     Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  product      Product          @relation(fields: [productId, unit], references: [id, unit], onDelete: Restrict)
+  lot          Lot?             @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  cell         Cell?            @relation("lineCell", fields: [cellId], references: [id], onDelete: Restrict)
+  targetCell   Cell?            @relation("lineTarget", fields: [targetCellId], references: [id], onDelete: Restrict)
+  allocations  LineAllocation[]
 
   @@index([documentId])
   @@map("document_lines")
@@ -266,6 +279,7 @@ model StockMovement {
 
   @@index([warehouseId, occurredAt])
   @@index([cellId, occurredAt])
+  @@index([lotId])
   @@map("stock_movements")
 }
 
