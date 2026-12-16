@@ -13,7 +13,7 @@ services:
       POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD:-owner_local_only}
       POSTGRES_DB: storekeeper
     ports:
-      - '5433:5432'
+      - '${DB_PORT:-5433}:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -25,7 +25,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - '6379:6379'
+      - '${REDIS_PORT:-6379}:6379'
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 3s
@@ -35,8 +35,8 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - '8025:8025'
-      - '1025:1025'
+      - '${MAILPIT_UI_PORT:-8025}:8025'
+      - '${MAILPIT_SMTP_PORT:-1025}:1025'
 
   migrate:
     build:
@@ -63,7 +63,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
       PORT: '3000'
-      CORS_ORIGINS: http://localhost:8080
+      CORS_ORIGINS: http://localhost:${WEB_PORT:-8080}
       DEMO_MODE: ${DEMO_MODE:-true}
       DEMO_EMAIL_DOMAIN: ${DEMO_EMAIL_DOMAIN:-storekeeper.local}
     depends_on:
@@ -99,7 +99,7 @@ services:
       context: .
       dockerfile: docker/web.Dockerfile
     ports:
-      - '8080:8080'
+      - '${WEB_PORT:-8080}:8080'
     depends_on:
       api:
         condition: service_healthy
