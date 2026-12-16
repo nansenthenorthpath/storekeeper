@@ -1,3 +1,4 @@
+import { ToastProvider } from '../../shared/ui/Toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -21,11 +22,11 @@ const { ProductSearch } = await import('./ProductSearch');
 function setup() {
   const picked: string[] = [];
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient()}><ToastProvider>
       <ProductSearch onPick={(p) => picked.push(p.id)} />
-    </QueryClientProvider>,
+    </ToastProvider></QueryClientProvider>,
   );
-  return { picked, input: screen.getByLabelText('Пошук товару') as HTMLInputElement };
+  return { picked, input: screen.getByLabelText('Product search') as HTMLInputElement };
 }
 
 describe('test 9: rapid barcode scans', () => {
@@ -46,6 +47,6 @@ describe('test 9: rapid barcode scans', () => {
     await user.click(input);
     await user.keyboard('000{Enter}4820000000011{Enter}');
     await waitFor(() => expect(picked).toEqual(['4820000000011']));
-    expect(screen.getByRole('status').textContent).toContain('000');
+    expect(screen.getByRole('alert').textContent).toContain('000');
   });
 });

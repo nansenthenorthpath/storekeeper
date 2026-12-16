@@ -12,7 +12,7 @@ const problems = (type: Parameters<typeof documentSchema>[0], values: Partial<Fo
 
 describe('documentSchema', () => {
   it('requires a reason for a write-off', () => {
-    expect(problems('WRITE_OFF', { reason: '   ' })).toEqual(['reason: Вкажіть причину списання']);
+    expect(problems('WRITE_OFF', { reason: '   ' })).toEqual(['reason: Enter the write-off reason']);
     expect(problems('WRITE_OFF', { reason: 'Бій' })).toEqual([]);
   });
 
@@ -21,11 +21,11 @@ describe('documentSchema', () => {
   });
 
   it('requires both cells for a move', () => {
-    expect(problems('CELL_MOVE', {})).toEqual(['lines.0.cellId: Оберіть комірку', 'lines.0.targetCellId: Оберіть комірку']);
+    expect(problems('CELL_MOVE', {})).toEqual(['lines.0.cellId: Choose a cell', 'lines.0.targetCellId: Choose a cell']);
   });
 
   it('refuses a move into the same cell', () => {
-    expect(problems('CELL_MOVE', { lines: [line({ cellId: 'a', targetCellId: 'a' })] })).toEqual(['lines.0.targetCellId: Оберіть іншу комірку']);
+    expect(problems('CELL_MOVE', { lines: [line({ cellId: 'a', targetCellId: 'a' })] })).toEqual(['lines.0.targetCellId: Choose a different cell']);
     expect(problems('CELL_MOVE', { lines: [line({ cellId: 'a', targetCellId: 'b' })] })).toEqual([]);
   });
 });

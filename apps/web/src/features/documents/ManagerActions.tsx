@@ -36,7 +36,7 @@ export function ManagerActions({ document }: { document: DocumentView }) {
     <div className="panel" style={{ marginTop: '1rem' }}>
       {problems.length ? (
         <div className="banner banner-error" role="alert">
-          {action.variables === 'reverse' ? 'Сторнувати не можна. Заважають рядки:' : 'Погодити не можна:'}
+          {action.variables === 'reverse' ? 'Cannot reverse. These lines are in the way:' : 'Cannot approve:'}
           <ul>
             {problems.map((problem) => {
               const line = document.lines.find((l) => l.id === problem.lineId);
@@ -60,32 +60,32 @@ export function ManagerActions({ document }: { document: DocumentView }) {
           }}
         >
           <label className="field">
-            {ask === 'reject' ? 'Що виправити комірнику' : 'Причина сторнування'}
+            {ask === 'reject' ? 'What the storekeeper should fix' : 'Reason for reversal'}
             <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} autoFocus maxLength={1000} />
           </label>
           <div className="row" style={{ marginTop: '0.5rem' }}>
             <span className="spacer" />
-            <button type="button" className="btn" onClick={() => open(null)} disabled={action.isPending}>Скасувати</button>
+            <button type="button" className="btn" onClick={() => open(null)} disabled={action.isPending}>Cancel</button>
             <button type="submit" className="btn btn-danger" disabled={action.isPending || !text.trim()}>
-              {ask === 'reject' ? 'Відхилити' : 'Сторнувати'}
+              {ask === 'reject' ? 'Reject' : 'Reverse'}
             </button>
           </div>
         </form>
       ) : (
         <div className="row">
           <span className="hint">
-            {document.status === 'PENDING_APPROVAL' ? 'Списання понад 10 000 грн чекає вашого рішення.' : 'Сторнування поверне залишки, історія збережеться.'}
+            {document.status === 'PENDING_APPROVAL' ? 'This write-off over 10,000 UAH is waiting for your decision.' : 'Reversing restores the stock and keeps the history.'}
           </span>
           <span className="spacer" />
           {document.status === 'PENDING_APPROVAL' ? (
             <>
-              <button className="btn btn-danger" onClick={() => open('reject')} disabled={action.isPending}>Відхилити</button>
+              <button className="btn btn-danger" onClick={() => open('reject')} disabled={action.isPending}>Reject</button>
               <button className="btn btn-primary" onClick={() => action.mutate('approve')} disabled={action.isPending}>
-                {action.isPending ? 'Погодження…' : 'Погодити і провести'}
+                {action.isPending ? 'Approving…' : 'Approve and post'}
               </button>
             </>
           ) : (
-            <button className="btn btn-danger" onClick={() => open('reverse')}>Сторнувати</button>
+            <button className="btn btn-danger" onClick={() => open('reverse')}>Reverse</button>
           )}
         </div>
       )}

@@ -9,7 +9,7 @@ export function OfflineBanner() {
   if (online) return null;
   return (
     <div className="banner banner-warn" role="status">
-      Немає зʼєднання. Зміни не збережуться, доки звʼязок не повернеться.
+      You are offline. Changes will not be saved until the connection is back.
     </div>
   );
 }

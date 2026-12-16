@@ -53,8 +53,8 @@ export function receiveRowErrors(row: { shipped: string; unit: Unit; qty: string
   const problem = qtyError(qty, row.unit);
   if (problem) return { qty: problem };
   const [whole = '0', fraction = ''] = qty.split('.');
-  if (toThousandths(`${whole}.${fraction.slice(0, 3)}`) > toThousandths(row.shipped)) return { qty: 'Не більше, ніж відправлено' };
-  return row.cellId ? {} : { cellId: 'Оберіть комірку' };
+  if (toThousandths(`${whole}.${fraction.slice(0, 3)}`) > toThousandths(row.shipped)) return { qty: 'No more than was shipped' };
+  return row.cellId ? {} : { cellId: 'Choose a cell' };
 }
 
 export function receiveBody(rows: { lotId: string; qty: string; cellId: string }[]) {

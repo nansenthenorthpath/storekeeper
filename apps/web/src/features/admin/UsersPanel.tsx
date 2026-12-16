@@ -1,3 +1,4 @@
+import { TableWrap } from '../../shared/ui/TableWrap';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -7,19 +8,19 @@ import { ErrorBanner } from '../../shared/ui/ErrorBanner';
 import { QueryState } from '../../shared/ui/QueryState';
 import { useWarehouses } from '../catalog';
 
-const ROLE_LABEL = { STOREKEEPER: 'Комірник', MANAGER: 'Менеджер', ADMIN: 'Адміністратор' } as const;
+const ROLE_LABEL = { STOREKEEPER: 'Storekeeper', MANAGER: 'Manager', ADMIN: 'Administrator' } as const;
 
 const schema = z
   .object({
-    email: z.string().trim().email('Невірний email'),
-    name: z.string().trim().min(1, 'Обовʼязково'),
-    password: z.string().min(8, 'Щонайменше 8 символів'),
+    email: z.string().trim().email('Invalid email'),
+    name: z.string().trim().min(1, 'Required'),
+    password: z.string().min(8, 'At least 8 characters'),
     role: z.enum(['STOREKEEPER', 'MANAGER', 'ADMIN']),
     warehouseIds: z.array(z.string()),
   })
   .refine((v) => v.role !== 'STOREKEEPER' || v.warehouseIds.length > 0, {
     path: ['warehouseIds'],
-    message: 'Комірнику потрібен хоча б один склад',
+    message: 'A storekeeper needs at least one warehouse',
   });
 type Values = z.infer<typeof schema>;
 
@@ -43,35 +44,35 @@ export function UsersPanel() {
   return (
     <div className="grid-2">
       <section className="panel">
-        <h2>Користувачі</h2>
+        <h2>Users</h2>
         <QueryState isLoading={users.isLoading} error={users.error} isEmpty={!users.data?.length}>
-          <table>
-            <thead><tr><th>Email</th><th>Імʼя</th><th>Роль</th><th>Склади</th></tr></thead>
+          <TableWrap label="Users"><table className="cards">
+            <thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Warehouses</th></tr></thead>
             <tbody>
               {users.data?.map((u) => (
                 <tr key={u.id}>
-                  <td>{u.email}</td>
-                  <td>{u.name}</td>
-                  <td>{ROLE_LABEL[u.role]}</td>
-                  <td>{u.role === 'STOREKEEPER' ? u.warehouseIds.map((id) => warehouseName.get(id) ?? '…').join(', ') : 'усі'}</td>
+                  <td className="wide" data-label="Email">{u.email}</td>
+                  <td data-label="Name">{u.name}</td>
+                  <td data-label="Role">{ROLE_LABEL[u.role]}</td>
+                  <td className="wide" data-label="Warehouses">{u.role === 'STOREKEEPER' ? u.warehouseIds.map((id) => warehouseName.get(id) ?? '…').join(', ') : 'all'}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></TableWrap>
         </QueryState>
       </section>
       <section className="panel">
-        <h2>Новий користувач</h2>
+        <h2>New user</h2>
         <ErrorBanner error={create.error} />
         <form onSubmit={form.handleSubmit((v) => create.mutate(v))} noValidate style={{ display: 'grid', gap: '0.75rem' }}>
           <label className="field">Email<input {...form.register('email')} aria-invalid={Boolean(errors.email)} /></label>
-          <label className="field">Імʼя<input {...form.register('name')} aria-invalid={Boolean(errors.name)} /></label>
+          <label className="field">Name<input {...form.register('name')} aria-invalid={Boolean(errors.name)} /></label>
           <label className="field">
-            Пароль<input type="password" autoComplete="new-password" {...form.register('password')} aria-invalid={Boolean(errors.password)} />
+            Password<input type="password" autoComplete="new-password" {...form.register('password')} aria-invalid={Boolean(errors.password)} />
             {errors.password && <span className="line-message">{errors.password.message}</span>}
           </label>
           <label className="field">
-            Роль
+            Role
             <select {...form.register('role')}>
               {Object.entries(ROLE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
@@ -82,7 +83,7 @@ export function UsersPanel() {
             ))}
           </fieldset>
           {errors.warehouseIds && <span className="line-message">{errors.warehouseIds.message}</span>}
-          <button className="btn btn-primary" disabled={create.isPending}>Створити</button>
+          <button className="btn btn-primary" disabled={create.isPending}>Create</button>
         </form>
       </section>
     </div>

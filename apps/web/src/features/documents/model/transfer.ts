@@ -1,8 +1,8 @@
 import type { DocumentView } from '../api';
 
 export function targetError(sourceId: string, targetId: string): string | null {
-  if (!targetId) return 'Оберіть склад призначення';
-  if (targetId === sourceId) return 'Склад призначення має відрізнятися від складу відправлення';
+  if (!targetId) return 'Choose a destination warehouse';
+  if (targetId === sourceId) return 'The destination must differ from the source warehouse';
   return null;
 }
 

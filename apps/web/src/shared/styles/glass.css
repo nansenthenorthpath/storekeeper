@@ -1,0 +1,17 @@
+.glass {
+  position: relative;
+  isolation: isolate;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow: var(--glass-shadow), inset 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-highlight);
+}
+.glass.glass-strong { background: var(--glass-fill-strong); }
+:root[data-surface='frosted'] .glass { background: var(--glass-fill-strong); }
+:root[data-surface='solid'] .glass.glass { background: var(--solid-surface); backdrop-filter: none; box-shadow: var(--e2); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass.glass { background: var(--solid-surface); backdrop-filter: none; box-shadow: var(--e2); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass.glass { background: var(--solid-surface); box-shadow: var(--e2); }
+}

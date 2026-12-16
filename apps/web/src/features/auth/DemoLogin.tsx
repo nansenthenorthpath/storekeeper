@@ -6,9 +6,9 @@ import { ErrorBanner } from '../../shared/ui/ErrorBanner';
 type Account = Schemas['DemoAccount'];
 
 const ROLES: Array<{ role: Account['role']; title: string; hint: string }> = [
-  { role: 'STOREKEEPER', title: 'Комірник', hint: 'документи лише своїх складів' },
-  { role: 'MANAGER', title: 'Менеджер', hint: 'усі склади, погодження, звіти' },
-  { role: 'ADMIN', title: 'Адміністратор', hint: 'довідники та користувачі' },
+  { role: 'STOREKEEPER', title: 'Storekeeper', hint: 'documents of their own warehouses only' },
+  { role: 'MANAGER', title: 'Manager', hint: 'all warehouses, approvals, reports' },
+  { role: 'ADMIN', title: 'Administrator', hint: 'directory and users' },
 ];
 
 export function DemoLogin() {
@@ -27,9 +27,9 @@ export function DemoLogin() {
   });
   if (!accounts.data?.length) return null;
   return (
-    <section className="panel demo" aria-label="Демо-вхід">
-      <h2>Демо-вхід</h2>
-      <p className="hint">Увійдіть одним кліком під будь-якою роллю, щоб спробувати систему.</p>
+    <section className="panel demo" aria-label="Demo sign-in">
+      <h2>Demo sign-in</h2>
+      <p className="hint">Sign in as any role in one click to try the system.</p>
       <ErrorBanner error={login.error} />
       {ROLES.map(({ role, title, hint }) => {
         const list = accounts.data.filter((a) => a.role === role);

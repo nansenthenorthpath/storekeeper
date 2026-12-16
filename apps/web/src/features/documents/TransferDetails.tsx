@@ -6,18 +6,18 @@ export function TransferDetails({ document }: { document: DocumentView }) {
   const act = document.discrepancy;
   return (
     <>
-      {document.parentId && <p><Link to={`/documents/${document.parentId}`}>Переміщення, за яким складено акт</Link></p>}
+      {document.parentId && <p><Link to={`/documents/${document.parentId}`}>Transfer this report belongs to</Link></p>}
       {document.type === 'TRANSFER' && (
         <p>
           {document.warehouseName} → {document.targetWarehouseName ?? '—'}
-          {document.shippedByName ? ` · відправлено: ${document.shippedByName}` : ''}
-          {document.shippedAt ? `, ${new Date(document.shippedAt).toLocaleString('uk-UA')}` : ''}
-          {document.receivedByName ? ` · прийнято: ${document.receivedByName}` : ''}
+          {document.shippedByName ? ` · shipped by ${document.shippedByName}` : ''}
+          {document.shippedAt ? `, ${new Date(document.shippedAt).toLocaleString('en-GB')}` : ''}
+          {document.receivedByName ? ` · received by ${document.receivedByName}` : ''}
         </p>
       )}
       {act && (
         <div className="banner banner-warn" style={{ marginTop: '0.75rem', marginBottom: 0 }}>
-          Акт розбіжностей <Link className="mono" to={`/documents/${act.id}`}>{act.displayNumber}</Link>
+          Discrepancy report <Link className="mono" to={`/documents/${act.id}`}>{act.displayNumber}</Link>
           <ul>
             {act.lines.map((line) => (
               <li key={line.lotId}>

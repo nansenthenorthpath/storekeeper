@@ -25,7 +25,7 @@ export const router = createBrowserRouter([
           { path: 'documents/:id', element: <DocumentEditorPage /> },
           { path: 'stock', element: <StockPage /> },
           { path: 'admin', element: <AdminPage /> },
-          { path: '*', element: <div className="state">Сторінку не знайдено</div> },
+          { path: '*', element: <div className="state">Page not found</div> },
             ],
           },
         ],

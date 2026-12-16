@@ -1,11 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
 export class StockQuery {
   @ApiPropertyOptional() @IsOptional() @IsUUID() warehouseId?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() productId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) q?: string;
+  @ApiPropertyOptional({ enum: ['low', 'out'] }) @IsOptional() @IsIn(['low', 'out']) status?: 'low' | 'out';
   @ApiPropertyOptional() @IsOptional() @Transform(({ value }) => Number(value)) @IsInt() @Min(1) page?: number;
   @ApiPropertyOptional() @IsOptional() @Transform(({ value }) => Number(value)) @IsInt() @Min(1) @Max(200) pageSize?: number;
 }
@@ -41,6 +42,8 @@ export class StockItemView {
   @ApiProperty() expired: string;
   @ApiProperty() inTransit: string;
   @ApiProperty() minQty: string;
+  @ApiProperty({ description: 'Kept by the ledger trigger; clients never recompute it' }) belowMin: boolean;
+  @ApiProperty({ description: 'Time zone of the warehouse, for expiry display' }) timeZone: string;
   @ApiProperty({ type: [StockLotView] }) lots: StockLotView[];
 }
 

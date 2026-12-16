@@ -1,46 +1,46 @@
 import { ApiError } from './client';
 
 const TEXT: Record<string, string> = {
-  INVALID_CREDENTIALS: 'Невірний email або пароль.',
-  UNAUTHORIZED: 'Сесія завершилась. Увійдіть знову.',
-  FORBIDDEN: 'Недостатньо прав.',
-  FORBIDDEN_ROLE: 'Ця дія недоступна для вашої ролі.',
-  FORBIDDEN_WAREHOUSE: 'У вас немає доступу до цього складу.',
-  NOT_A_DEMO_ACCOUNT: 'Це не демо-акаунт.',
-  NOT_FOUND: 'Не знайдено.',
-  ALREADY_EXISTS: 'Такий запис уже існує.',
-  STALE_VERSION: 'Документ змінив інший користувач. Оновіть сторінку.',
-  NOT_A_DRAFT: 'Документ уже не чернетка, його не можна змінити.',
-  NOT_AUTHOR: 'Видалити чернетку може лише її автор.',
-  INVALID_TRANSITION: 'Цю дію не можна виконати в поточному статусі документа.',
-  EMPTY_DOCUMENT: 'Додайте хоча б один рядок.',
-  VALIDATION_FAILED: 'Перевірте заповнення полів.',
-  CONSTRAINT_VIOLATION: 'Операцію відхилено: порушено правило обліку.',
-  REFERENCE_VIOLATION: 'Запис використовується в інших даних.',
-  REASON_REQUIRED: 'Вкажіть причину списання.',
-  APPROVAL_NOT_REQUIRED: 'Це списання в межах ліміту, його можна провести одразу.',
-  INVALID_TIME_ZONE: 'Невідомий часовий пояс.',
-  TOO_MANY_REQUESTS: 'Забагато спроб. Зачекайте хвилину.',
-  PAYLOAD_TOO_LARGE: 'Завеликий запит.',
-  RESERVATION_EXPIRED: 'Строк резерву минув. Оновіть сторінку і зарезервуйте товар знову.',
-  TARGET_WAREHOUSE_REQUIRED: 'Оберіть склад призначення.',
-  SAME_WAREHOUSE: 'Склад призначення має відрізнятися від складу відправлення.',
-  LOTS_NOT_COUNTED: 'Вкажіть фактичну кількість для кожної відправленої партії. Оновіть сторінку.',
-  INTERNAL: 'Внутрішня помилка сервера. Спробуйте ще раз.',
+  INVALID_CREDENTIALS: 'Wrong email or password.',
+  UNAUTHORIZED: 'Your session ended. Sign in again.',
+  FORBIDDEN: 'You do not have permission.',
+  FORBIDDEN_ROLE: 'This action is not available for your role.',
+  FORBIDDEN_WAREHOUSE: 'You do not have access to this warehouse.',
+  NOT_A_DEMO_ACCOUNT: 'This is not a demo account.',
+  NOT_FOUND: 'Not found.',
+  ALREADY_EXISTS: 'This record already exists.',
+  STALE_VERSION: 'Another user changed this document. Reload the page.',
+  NOT_A_DRAFT: 'This document is no longer a draft and cannot be changed.',
+  NOT_AUTHOR: 'Only the author can delete a draft.',
+  INVALID_TRANSITION: 'This action is not possible in the current document status.',
+  EMPTY_DOCUMENT: 'Add at least one line.',
+  VALIDATION_FAILED: 'Check the form fields.',
+  CONSTRAINT_VIOLATION: 'Rejected: this would break a stock rule.',
+  REFERENCE_VIOLATION: 'This record is used elsewhere.',
+  REASON_REQUIRED: 'Enter the write-off reason.',
+  APPROVAL_NOT_REQUIRED: 'This write-off is within the limit and can be posted right away.',
+  INVALID_TIME_ZONE: 'Unknown time zone.',
+  TOO_MANY_REQUESTS: 'Too many attempts. Wait a minute.',
+  PAYLOAD_TOO_LARGE: 'The request is too large.',
+  RESERVATION_EXPIRED: 'The reservation expired. Reload the page and reserve the stock again.',
+  TARGET_WAREHOUSE_REQUIRED: 'Choose a destination warehouse.',
+  SAME_WAREHOUSE: 'The destination must differ from the source warehouse.',
+  LOTS_NOT_COUNTED: 'Enter the received quantity for every shipped lot. Reload the page.',
+  INTERNAL: 'Internal server error. Try again.',
 };
 
-const lineWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'рядку' : 'рядках');
+const lineWord = (n: number) => (n === 1 ? 'line' : 'lines');
 
-export function errorText(error: unknown, failed = 'Документ не проведено'): string {
+export function errorText(error: unknown, failed = 'Document not posted'): string {
   if (error instanceof ApiError) {
     const lines = error.details?.lines?.length ?? 0;
-    if (lines > 0) return `${failed}: помилки в ${lines} ${lineWord(lines)}. Виправте позначені рядки.`;
-    if (error.code === 'NETWORK') return 'Немає зʼєднання з сервером.';
+    if (lines > 0) return `${failed}: errors in ${lines} ${lineWord(lines)}. Fix the marked lines.`;
+    if (error.code === 'NETWORK') return 'No connection to the server.';
     if (TEXT[error.code]) return TEXT[error.code]!;
-    if (error.status === 429) return 'Забагато запитів. Зачекайте хвилину і спробуйте ще.';
-    if (error.status >= 500) return 'Сервер тимчасово недоступний. Спробуйте ще раз.';
+    if (error.status === 429) return 'Too many requests. Wait a minute and try again.';
+    if (error.status >= 500) return 'The server is temporarily unavailable. Try again.';
     return error.message;
   }
-  if (error instanceof TypeError || (error instanceof Error && error.message === 'Failed to fetch')) return 'Немає зʼєднання з сервером.';
+  if (error instanceof TypeError || (error instanceof Error && error.message === 'Failed to fetch')) return 'No connection to the server.';
   return error instanceof Error ? error.message : String(error);
 }

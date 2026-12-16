@@ -2,8 +2,8 @@ import { canReceive, targetError } from './transfer';
 
 describe('targetError', () => {
   it('requires a destination different from the source', () => {
-    expect(targetError('a', '')).toBe('Оберіть склад призначення');
-    expect(targetError('a', 'a')).toBe('Склад призначення має відрізнятися від складу відправлення');
+    expect(targetError('a', '')).toBe('Choose a destination warehouse');
+    expect(targetError('a', 'a')).toBe('The destination must differ from the source warehouse');
     expect(targetError('a', 'b')).toBeNull();
   });
 });

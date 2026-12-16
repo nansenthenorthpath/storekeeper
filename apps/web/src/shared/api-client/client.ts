@@ -53,7 +53,7 @@ export async function call<T>(request: Promise<{ data?: T; error?: unknown; resp
   try {
     result = await request;
   } catch {
-    throw new ApiError(0, 'NETWORK', 'Немає зʼєднання з сервером');
+    throw new ApiError(0, 'NETWORK', 'No connection to the server');
   }
   if (!result.response.ok) {
     const body = (result.error ?? {}) as { code?: string; message?: string; details?: ApiError['details'] };

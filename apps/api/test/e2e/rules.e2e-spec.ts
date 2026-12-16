@@ -190,3 +190,38 @@ describe('low-stock flag and movements that net to zero (rule 12)', () => {
     expect(await flag()).toBe(true);
   });
 });
+
+describe('stock list fields for status display', () => {
+  it('reports the ledger low-stock flag and the warehouse time zone', async () => {
+    const w = await world(ctx, 'America/New_York');
+    const p = await w.product();
+    await w.receive([line(p, '12', { cellId: w.cellId })]);
+    await ctx.owner.warehouseProductStock.update({ where: { warehouseId_productId: { warehouseId: w.warehouseId, productId: p } }, data: { minQty: '10' } });
+    expect(await w.stock(p)).toMatchObject({ belowMin: false, timeZone: 'America/New_York' });
+    await ok(w.post((await w.draft('SHIPMENT', [line(p, '5')])).id), 200);
+    expect(await w.stock(p)).toMatchObject({ belowMin: true });
+  });
+});
+
+describe('stock list status filter', () => {
+  it('narrows the list to low or empty positions, with a matching total', async () => {
+    const w = await world(ctx);
+    const [enough, low, out] = [await w.product(), await w.product(), await w.product()];
+    await w.receive([line(enough, '50', { cellId: w.cellId }), line(low, '12', { cellId: w.cellId }), line(out, '3', { cellId: w.cellId })]);
+    const min = (productId: string, minQty: string) =>
+      ctx.owner.warehouseProductStock.update({ where: { warehouseId_productId: { warehouseId: w.warehouseId, productId } }, data: { minQty } });
+    await min(enough, '10');
+    await min(low, '20');
+    await ok(w.post((await w.draft('SHIPMENT', [line(enough, '1'), line(low, '1'), line(out, '3')])).id), 200);
+    const list = (query: Record<string, string>) =>
+      ctx.http.get('/api/stock').query({ warehouseId: w.warehouseId, ...query }).set({ Authorization: `Bearer ${w.keeperToken}` });
+    const ids = (body: { items: { productId: string }[] }) => body.items.map((i) => i.productId);
+
+    const lowPage = await ok(list({ status: 'low' }), 200);
+    expect({ ids: ids(lowPage), total: lowPage.total }).toEqual({ ids: [low], total: 1 });
+    const outPage = await ok(list({ status: 'out' }), 200);
+    expect({ ids: ids(outPage), total: outPage.total }).toEqual({ ids: [out], total: 1 });
+    expect((await ok(list({}), 200)).total).toBe(3);
+    expect((await list({ status: 'nonsense' })).status).toBe(400);
+  });
+});

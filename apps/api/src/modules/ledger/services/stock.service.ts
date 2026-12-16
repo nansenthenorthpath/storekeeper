@@ -24,6 +24,8 @@ export class StockService {
     const where: Prisma.WarehouseProductStockWhereInput = {
       warehouseId: query.warehouseId ?? (allowed ? { in: allowed } : undefined),
       productId: query.productId,
+      ...(query.status === 'low' ? { belowMin: true, onHand: { gt: 0 } } : {}),
+      ...(query.status === 'out' ? { onHand: { lte: 0 } } : {}),
       product: term
         ? {
             OR: [
@@ -86,6 +88,8 @@ export class StockService {
         expired: expired.toFixed(),
         inTransit: inTransit.toFixed(),
         minQty: fmt(row.minQty),
+        belowMin: row.belowMin,
+        timeZone: row.warehouse.timeZone,
         lots: storage
           .sort((a, b) => a.cell.code.localeCompare(b.cell.code) || a.lot.createdAt.getTime() - b.lot.createdAt.getTime())
           .map((b) => ({

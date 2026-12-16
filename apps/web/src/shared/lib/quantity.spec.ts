@@ -12,7 +12,7 @@ describe('qtyError', () => {
   });
 
   it('rejects fractional pieces', () => {
-    expect(qtyError('1.5', 'PCS')).toMatch(/цілі/);
+    expect(qtyError('1.5', 'PCS')).toMatch(/whole numbers/);
   });
 
   it('accepts up to three decimals for kilograms', () => {
@@ -20,7 +20,7 @@ describe('qtyError', () => {
   });
 
   it('rejects a fourth decimal for kilograms', () => {
-    expect(qtyError('0.1255', 'KG')).toMatch(/3 знаків/);
+    expect(qtyError('0.1255', 'KG')).toMatch(/3 decimal places/);
   });
 
   it('rejects zero and garbage', () => {
@@ -31,12 +31,12 @@ describe('qtyError', () => {
 });
 
 describe('formatting', () => {
-  it('formats quantities with the Ukrainian locale', () => {
-    expect(formatQty('1234.5')).toBe('1 234,5');
+  it('formats quantities with the English locale', () => {
+    expect(formatQty('1234.5')).toBe('1,234.5');
   });
 
   it('formats money with two decimals', () => {
-    expect(formatMoney('10000')).toBe('10 000,00');
+    expect(formatMoney('10000')).toBe('10,000.00');
   });
 });
 

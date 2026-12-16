@@ -6,5 +6,5 @@ const target = process.env.API_PROXY ?? 'http://localhost:3000';
 export default defineConfig({
   plugins: [react()],
   server: { port: 5173, strictPort: true, proxy: { '/api': target } },
-  test: { environment: 'jsdom', globals: true },
+  test: { environment: 'jsdom', globals: true, include: ['src/**/*.spec.{ts,tsx}'] },
 });

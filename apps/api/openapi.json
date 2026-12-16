@@ -764,6 +764,18 @@
             }
           },
           {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "low",
+                "out"
+              ]
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1937,6 +1949,14 @@
           "minQty": {
             "type": "string"
           },
+          "belowMin": {
+            "type": "boolean",
+            "description": "Kept by the ledger trigger; clients never recompute it"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "Time zone of the warehouse, for expiry display"
+          },
           "lots": {
             "type": "array",
             "items": {
@@ -1960,6 +1980,8 @@
           "expired",
           "inTransit",
           "minQty",
+          "belowMin",
+          "timeZone",
           "lots"
         ]
       },

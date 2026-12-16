@@ -1,14 +1,29 @@
+import { useState } from 'react';
+import { PAGE_SIZES, pageSizeFrom } from '../../shared/lib/paging';
+import { TableWrap } from '../../shared/ui/TableWrap';
 import { Link, useSearchParams } from 'react-router-dom';
+import { documentStatus } from '../../shared/lib/status';
 import { usePageTitle } from '../../shared/lib/use-page-title';
+import { Pill } from '../../shared/ui/Pill';
 import { QueryState } from '../../shared/ui/QueryState';
 import { useMe } from '../auth';
 import { WarehouseSelect } from '../catalog';
 import { DocumentFilters, DocumentStatus, DocumentType, STATUS_LABEL, TYPE_LABEL, useDocuments } from './api';
 
+const CREATE = [
+  ['RECEIPT', 'Receipt'],
+  ['SHIPMENT', 'Shipment'],
+  ['CELL_MOVE', 'Cell move'],
+  ['TRANSFER', 'Transfer'],
+  ['WRITE_OFF', 'Write-off'],
+] as const;
+
 export function DocumentsPage() {
-  usePageTitle('Документи');
+  usePageTitle('Documents');
   const me = useMe();
   const [params, setParams] = useSearchParams();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const filters: DocumentFilters = {
     warehouseId: params.get('warehouseId') || undefined,
     type: (params.get('type') as DocumentType) || undefined,
@@ -16,7 +31,9 @@ export function DocumentsPage() {
     from: params.get('from') || undefined,
     to: params.get('to') || undefined,
   };
-  const docs = useDocuments(filters);
+  const active = Object.values(filters).filter(Boolean).length;
+  const rows = pageSizeFrom(params.get('rows'));
+  const docs = useDocuments(filters, rows);
   const items = docs.data?.pages.flatMap((p) => p.items) ?? [];
   const update = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -24,68 +41,93 @@ export function DocumentsPage() {
     else next.delete(key);
     setParams(next, { replace: true });
   };
+  const clear = () => {
+    const next = new URLSearchParams(params);
+    Object.keys(filters).forEach((key) => next.delete(key));
+    setParams(next, { replace: true });
+  };
   const newFor = filters.warehouseId ?? me.data?.warehouseIds[0] ?? '';
   return (
     <>
-      <div className="row">
-        <h1>Документи</h1>
-        <span className="spacer" />
+      <h1 className="visually-hidden">Documents</h1>
+      <div className="toolbar">
         {me.data?.role === 'STOREKEEPER' && (
-          <>
-            <Link className="btn btn-primary" to={`/documents/new?type=RECEIPT&warehouseId=${newFor}`}>+ Надходження</Link>
-            <Link className="btn btn-primary" to={`/documents/new?type=SHIPMENT&warehouseId=${newFor}`}>+ Відвантаження</Link>
-            <Link className="btn" to={`/documents/new?type=CELL_MOVE&warehouseId=${newFor}`}>+ Переміщення</Link>
-            <Link className="btn" to={`/documents/new?type=TRANSFER&warehouseId=${newFor}`}>+ Переміщення між складами</Link>
-            <Link className="btn" to={`/documents/new?type=WRITE_OFF&warehouseId=${newFor}`}>+ Списання</Link>
-          </>
+          <div className="create">
+            <button type="button" className="btn btn-primary phone-only" aria-expanded={createOpen} onClick={() => setCreateOpen(!createOpen)}>
+              New document
+            </button>
+            <div className="create-actions" data-open={createOpen}>
+              {CREATE.map(([type, label], index) => (
+                <Link key={type} className={index === 0 ? 'btn btn-primary' : 'btn'} to={`/documents/new?type=${type}&warehouseId=${newFor}`}>
+                  <span aria-hidden="true">+</span> {label}
+                </Link>
+              ))}
+            </div>
+          </div>
         )}
+        <button type="button" className="btn phone-only" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+          {active ? `Filters (${active})` : 'Filters'}
+        </button>
       </div>
-      <div className="panel row">
-        <label className="field">Склад<WarehouseSelect value={filters.warehouseId ?? ''} onChange={(v) => update('warehouseId', v)} allowAll /></label>
+      <div className="panel row filters" data-open={filtersOpen}>
+        <label className="field">Warehouse<WarehouseSelect value={filters.warehouseId ?? ''} onChange={(v) => update('warehouseId', v)} allowAll /></label>
         <label className="field">
-          Тип
+          Type
           <select value={filters.type ?? ''} onChange={(e) => update('type', e.target.value)}>
-            <option value="">Усі</option>
+            <option value="">All</option>
             {Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </label>
         <label className="field">
-          Статус
+          Status
           <select value={filters.status ?? ''} onChange={(e) => update('status', e.target.value)}>
-            <option value="">Усі</option>
+            <option value="">All</option>
             {Object.entries(STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </label>
-        <label className="field">З<input type="date" value={filters.from ?? ''} onChange={(e) => update('from', e.target.value)} /></label>
-        <label className="field">По<input type="date" value={filters.to ?? ''} onChange={(e) => update('to', e.target.value)} /></label>
+        <label className="field">From<input type="date" value={filters.from ?? ''} max={filters.to} onChange={(e) => update('from', e.target.value)} /></label>
+        <label className="field">To<input type="date" value={filters.to ?? ''} min={filters.from} onChange={(e) => update('to', e.target.value)} /></label>
+        {active > 0 && (
+          <button type="button" className="btn btn-ghost filters-clear" onClick={clear}>
+            Clear filters
+          </button>
+        )}
       </div>
-      <QueryState isLoading={docs.isLoading} error={docs.error} isEmpty={!items.length} emptyText="Документів немає" onRetry={() => docs.refetch()}>
-        <table>
+      <QueryState isLoading={docs.isLoading} error={docs.error} isEmpty={!items.length} emptyText={active ? 'No documents match these filters.' : 'No documents yet. Create a receipt or a shipment.'} onRetry={() => docs.refetch()}>
+        <TableWrap label="Documents"><table className="cards doc-list">
           <thead>
-            <tr><th>Номер</th><th>Тип</th><th>Склад</th><th>Дата</th><th>Статус</th><th className="num">Рядків</th><th>Автор</th></tr>
+            <tr><th>Number</th><th>Type</th><th>Warehouse</th><th>Date</th><th>Status</th><th className="num">Lines</th><th>Author</th></tr>
           </thead>
           <tbody>
             {items.map((d) => (
               <tr key={d.id}>
-                <td className="mono"><Link to={`/documents/${d.id}`}>{d.displayNumber}</Link></td>
-                <td>{TYPE_LABEL[d.type]}</td>
-                <td>{d.targetWarehouseName ? `${d.warehouseName} → ${d.targetWarehouseName}` : d.warehouseName}</td>
-                <td>{new Date(d.date).toLocaleDateString('uk-UA')}</td>
-                <td><span className={`badge badge-${d.status}`}>{STATUS_LABEL[d.status]}</span></td>
-                <td className="num">{d.lineCount}</td>
-                <td>{d.authorName}</td>
+                <td className="mono c-number"><Link to={`/documents/${d.id}`}>{d.displayNumber}</Link></td>
+                <td className="c-type">{TYPE_LABEL[d.type]}</td>
+                <td className="c-warehouse">{d.targetWarehouseName ? `${d.warehouseName} → ${d.targetWarehouseName}` : d.warehouseName}</td>
+                <td className="c-date">{new Date(d.date).toLocaleDateString('en-GB')}</td>
+                <td className="c-status"><Pill status={documentStatus(d.status)} /></td>
+                <td className="num c-lines">{d.lineCount}<span className="phone-only-inline"> {d.lineCount === 1 ? 'line' : 'lines'}</span></td>
+                <td className="c-author">{d.authorName}</td>
               </tr>
             ))}
           </tbody>
-        </table>
-        {docs.hasNextPage && (
-          <div className="row" style={{ marginTop: '0.75rem', justifyContent: 'center' }}>
-            <button className="btn" onClick={() => docs.fetchNextPage()} disabled={docs.isFetchingNextPage}>
-              {docs.isFetchingNextPage ? 'Завантаження…' : 'Показати ще'}
-            </button>
-          </div>
-        )}
+        </table></TableWrap>
       </QueryState>
+      <div className="list-footer">
+        <label className="rows-select">
+          Rows
+          <select aria-label="Rows" value={rows} onChange={(e) => update('rows', e.target.value)}>
+            {PAGE_SIZES.map((size) => <option key={size}>{size}</option>)}
+          </select>
+        </label>
+        <span className="hint">Showing {items.length}</span>
+        <span className="spacer" />
+        {docs.hasNextPage && (
+          <button className="btn" onClick={() => docs.fetchNextPage()} disabled={docs.isFetchingNextPage}>
+            {docs.isFetchingNextPage ? 'Loading…' : 'Show more'}
+          </button>
+        )}
+      </div>
     </>
   );
 }

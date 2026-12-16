@@ -3,13 +3,13 @@ import { hash } from 'argon2';
 import { randomUUID } from 'node:crypto';
 
 const WAREHOUSES = [
-  { name: 'Київ — Центральний', address: 'Київ, вул. Промислова, 1', timeZone: 'Europe/Kyiv', slug: 'kyiv' },
-  { name: 'Варшава — Захід', address: 'Warszawa, ul. Magazynowa 7', timeZone: 'Europe/Warsaw', slug: 'warsaw' },
-  { name: 'Нью-Йорк — Порт', address: 'New York, 12 Dock St', timeZone: 'America/New_York', slug: 'newyork' },
+  { name: 'Kyiv — Central', city: 'Kyiv', address: 'Kyiv, 1 Promyslova St', timeZone: 'Europe/Kyiv', slug: 'kyiv' },
+  { name: 'Warsaw — West', city: 'Warsaw', address: 'Warszawa, ul. Magazynowa 7', timeZone: 'Europe/Warsaw', slug: 'warsaw' },
+  { name: 'New York — Port', city: 'New York', address: 'New York, 12 Dock St', timeZone: 'America/New_York', slug: 'newyork' },
 ];
 const ZONES = ['A', 'B', 'C', 'D'];
-const WORDS = ['Кава', 'Чай', 'Цукор', 'Борошно', 'Олія', 'Рис', 'Гречка', 'Сіль', 'Макарони', 'Сир', 'Масло', 'Мед', 'Горіхи', 'Шоколад', 'Печиво', 'Сік', 'Вода', 'Йогурт', 'Кефір', 'Ковбаса'];
-const SIZES = ['250 г', '500 г', '1 кг', '2 кг', '0,5 л', '1 л', 'пак. 10 шт', 'ящик 12 шт'];
+const WORDS = ['Coffee', 'Tea', 'Sugar', 'Flour', 'Oil', 'Rice', 'Buckwheat', 'Salt', 'Pasta', 'Cheese', 'Butter', 'Honey', 'Nuts', 'Chocolate', 'Cookies', 'Juice', 'Water', 'Yogurt', 'Kefir', 'Sausage'];
+const SIZES = ['250 g', '500 g', '1 kg', '2 kg', '0.5 L', '1 L', 'pack of 10', 'box of 12'];
 
 export const DEMO_PASSWORDS = { admin: 'Admin123!', manager: 'Manager123!', storekeeper: 'Keeper123!' };
 
@@ -39,17 +39,17 @@ async function main(): Promise<void> {
           zone: ZONES[i % 4]!,
         })),
       });
-      warehouses.push({ ...warehouse, slug: w.slug });
+      warehouses.push({ ...warehouse, slug: w.slug, city: w.city });
     }
 
-    await db.user.create({ data: { email: 'admin@storekeeper.local', name: 'Адміністратор', role: 'ADMIN', passwordHash: adminHash } });
-    await db.user.create({ data: { email: 'manager@storekeeper.local', name: 'Менеджер Олена', role: 'MANAGER', passwordHash: managerHash } });
+    await db.user.create({ data: { email: 'admin@storekeeper.local', name: 'Administrator', role: 'ADMIN', passwordHash: adminHash } });
+    await db.user.create({ data: { email: 'manager@storekeeper.local', name: 'Olena Koval', role: 'MANAGER', passwordHash: managerHash } });
     for (const w of warehouses) {
       for (const n of [1, 2]) {
         await db.user.create({
           data: {
             email: `keeper${n}.${w.slug}@storekeeper.local`,
-            name: `Комірник ${n} (${w.slug})`,
+            name: `Storekeeper ${n} (${w.city})`,
             role: 'STOREKEEPER',
             passwordHash: keeperHash,
             assignments: { create: { warehouseId: w.id } },
@@ -59,7 +59,7 @@ async function main(): Promise<void> {
     }
 
     await db.supplier.createMany({
-      data: Array.from({ length: 10 }, (_, i) => ({ code: `SUP-${String(i + 1).padStart(3, '0')}`, name: `Постачальник ${i + 1}` })),
+      data: Array.from({ length: 10 }, (_, i) => ({ code: `SUP-${String(i + 1).padStart(3, '0')}`, name: `Supplier ${i + 1}` })),
     });
 
     const products = Array.from({ length: 2000 }, (_, i) => {
@@ -67,7 +67,7 @@ async function main(): Promise<void> {
       return {
         id: randomUUID(),
         sku: `SKU-${String(i + 1).padStart(5, '0')}`,
-        name: `${WORDS[i % WORDS.length]} ${isKg ? 'ваговий' : SIZES[i % SIZES.length]} №${i + 1}`,
+        name: `${WORDS[i % WORDS.length]} ${isKg ? 'loose' : SIZES[i % SIZES.length]} #${i + 1}`,
         unit: isKg ? ('KG' as const) : ('PCS' as const),
         isBatch: i % 3 === 0,
       };
@@ -79,7 +79,7 @@ async function main(): Promise<void> {
       const cells = await db.cell.findMany({ where: { warehouseId: w.id, kind: 'STORAGE' }, orderBy: { code: 'asc' } });
       const keeper = await db.user.findFirstOrThrow({ where: { assignments: { some: { warehouseId: w.id } } } });
       const doc = await db.document.create({
-        data: { type: 'RECEIPT', warehouseId: w.id, year: 2026, number: 1, date: new Date(), authorId: keeper.id, comment: 'Початкові залишки' },
+        data: { type: 'RECEIPT', warehouseId: w.id, year: 2026, number: 1, date: new Date(), authorId: keeper.id, comment: 'Opening stock' },
       });
       await db.documentCounter.create({ data: { type: 'RECEIPT', warehouseId: w.id, year: 2026, last: 1 } });
       const stocked = products.slice(0, 150);
