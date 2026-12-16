@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom';
 import { AdminPage } from '../features/admin';
 import { LoginPage, RequireAuth } from '../features/auth';
 import { DocumentEditorPage, DocumentsPage } from '../features/documents';
+import { CountPage, InventoryListPage, InventoryPage } from '../features/inventory';
 import { StockPage } from '../features/stock';
 import { AppShell } from './AppShell';
 import { HomeRedirect } from './HomeRedirect';
@@ -24,6 +25,9 @@ export const router = createBrowserRouter([
           { path: 'documents/new', element: <DocumentEditorPage /> },
           { path: 'documents/:id', element: <DocumentEditorPage /> },
           { path: 'stock', element: <StockPage /> },
+          { path: 'inventory', element: <InventoryListPage /> },
+          { path: 'inventory/:id', element: <InventoryPage /> },
+          { path: 'inventory/:id/cells/:cellId', element: <CountPage /> },
           { path: 'admin', element: <AdminPage /> },
           { path: '*', element: <div className="state">Page not found</div> },
             ],

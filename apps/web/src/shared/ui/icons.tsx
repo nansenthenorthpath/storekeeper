@@ -58,6 +58,14 @@ export function StockIcon(props: Props) {
   );
 }
 
+export function InventoryIcon(props: Props) {
+  return (
+    <Outline {...props}>
+      <path d="M9 4.5H6.5A1.5 1.5 0 0 0 5 6v13a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V6a1.5 1.5 0 0 0-1.5-1.5H15M9 3.5h6v2.75H9V3.5Zm-.25 9.75 2.25 2.25 4.25-4.5" />
+    </Outline>
+  );
+}
+
 export function DirectoryIcon(props: Props) {
   return (
     <Outline {...props}>
