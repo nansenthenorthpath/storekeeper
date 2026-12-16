@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Brand } from '../shared/ui/Brand';
 import { Glass } from '../shared/ui/Glass';
-import { DirectoryIcon, InventoryIcon, DocumentsIcon, StockIcon } from '../shared/ui/icons';
+import { DirectoryIcon, InventoryIcon, ReportsIcon, DocumentsIcon, StockIcon } from '../shared/ui/icons';
 import { springs } from '../shared/ui/motion';
 import { session } from '../shared/lib/session';
 import { AccountMenu, useMe } from '../features/auth';
@@ -40,6 +40,7 @@ export function AppShell() {
           {role !== 'ADMIN' && <Tab to="/documents" label="Documents" icon={<DocumentsIcon size={22} />} />}
           <Tab to="/stock" label="Stock" icon={<StockIcon size={22} />} />
           {role && role !== 'ADMIN' && <Tab to="/inventory" label="Inventory" icon={<InventoryIcon size={22} />} />}
+          {role === 'MANAGER' && <Tab to="/reports" label="Reports" icon={<ReportsIcon size={22} />} />}
           {role === 'ADMIN' && <Tab to="/admin" label="Directory" icon={<DirectoryIcon size={22} />} />}
         </nav>
         <div className="topbar-end">

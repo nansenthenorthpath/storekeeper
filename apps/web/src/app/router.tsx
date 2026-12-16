@@ -3,6 +3,7 @@ import { AdminPage } from '../features/admin';
 import { LoginPage, RequireAuth } from '../features/auth';
 import { DocumentEditorPage, DocumentsPage } from '../features/documents';
 import { CountPage, InventoryListPage, InventoryPage } from '../features/inventory';
+import { ReportsPage } from '../features/reports';
 import { StockPage } from '../features/stock';
 import { AppShell } from './AppShell';
 import { HomeRedirect } from './HomeRedirect';
@@ -28,6 +29,7 @@ export const router = createBrowserRouter([
           { path: 'inventory', element: <InventoryListPage /> },
           { path: 'inventory/:id', element: <InventoryPage /> },
           { path: 'inventory/:id/cells/:cellId', element: <CountPage /> },
+          { path: 'reports', element: <ReportsPage /> },
           { path: 'admin', element: <AdminPage /> },
           { path: '*', element: <div className="state">Page not found</div> },
             ],

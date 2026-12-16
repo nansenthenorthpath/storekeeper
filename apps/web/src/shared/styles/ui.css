@@ -296,3 +296,6 @@ table tr.virtual-spacer, table tr.virtual-spacer td { padding: 0; border: 0; bac
 .count-actions { gap: var(--s-2); flex-wrap: wrap; }
 .count-cost { margin-top: var(--s-2); }
 .count-choice { margin-bottom: var(--s-3); max-width: 28rem; }
+.report-tabs { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-3); }
+.report-tabs .btn { text-decoration: none; }
+.report-tabs .btn[aria-current='page'] { background: var(--accent-soft); }
