@@ -1,0 +1,26 @@
+{
+  "name": "storekeeper",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "./scripts/dev.sh",
+    "db:setup": "pnpm --filter @storekeeper/api db:setup",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "arch": "node scripts/arch-check.mjs apps/api/src apps/web/src --strict --config scripts/arch-check.config.json",
+    "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @storekeeper/api test:e2e",
+    "gen:api-types": "pnpm --filter @storekeeper/api openapi && pnpm --filter @storekeeper/web gen:api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "eslint-import-resolver-typescript": "^4.4.4",
+    "eslint-plugin-boundaries": "^5.0.0",
+    "globals": "^15.0.0",
+    "typescript": "~5.9.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}

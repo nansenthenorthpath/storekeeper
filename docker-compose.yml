@@ -1,0 +1,92 @@
+name: storekeeper
+
+x-db-urls: &db-urls
+  DATABASE_URL: postgresql://app:${APP_DB_PASSWORD:-app_local_only}@db:5432/storekeeper?connection_limit=20
+  MIGRATION_DATABASE_URL: postgresql://owner:${OWNER_DB_PASSWORD:-owner_local_only}@db:5432/storekeeper
+  APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app_local_only}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: owner
+      POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD:-owner_local_only}
+      POSTGRES_DB: storekeeper
+    ports:
+      - '5433:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U owner -d storekeeper']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - '8025:8025'
+      - '1025:1025'
+
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    environment:
+      <<: *db-urls
+    command:
+      - sh
+      - -c
+      - ./node_modules/.bin/tsx prisma/ensure-role.ts && DATABASE_URL=$$MIGRATION_DATABASE_URL ./node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/tsx prisma/seed.ts
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    environment:
+      <<: *db-urls
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
+      PORT: '3000'
+      CORS_ORIGINS: http://localhost:8080
+      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_EMAIL_DOMAIN: ${DEMO_EMAIL_DOMAIN:-storekeeper.local}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    ports:
+      - '8080:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:

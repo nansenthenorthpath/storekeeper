@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @storekeeper/api exec prisma generate
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm arch
+      - name: API contract is current
+        run: |
+          pnpm gen:api-types
+          git diff --exit-code -- apps/api/openapi.json apps/web/src/shared/api-client/schema.d.ts
+      - run: pnpm test
+      - name: End-to-end tests on real PostgreSQL and Redis
+        run: pnpm test:e2e
+      - run: pnpm build
