@@ -1,0 +1,117 @@
+:root {
+  --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+
+  /* type scale: six sizes, three weights */
+  --fs-12: 12px;  --fs-13: 13px;  --fs-14: 14px;
+  --fs-16: 16px;  --fs-20: 20px;  --fs-24: 24px;
+  --fw-regular: 400;  --fw-medium: 500;  --fw-semibold: 600;
+
+  /* spacing: 4 px grid */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px;  --s-4: 16px;  --s-5: 20px;
+  --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
+
+  /* shape: concentric radii, outer > inner */
+  --r-window: 24px;   /* top bar, sheets, dialogs, menus */
+  --r-panel: 16px;    /* cards, count tiles */
+  --r-control: 10px;  /* inputs, selects */
+  --r-chip: 5px;      /* small tags */
+  --r-pill: 999px;    /* status pills, segmented controls */
+
+  /* sizes */
+  --h-control: 32px;  --h-control-touch: 44px;  --h-row: 34px;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --glass-blur: 20px;
+  --glass-saturate: 1.4;
+
+  color-scheme: light;
+  --canvas: #eceff4;
+  --surface: #fbfcfd;
+  --surface-2: #f3f5f8;
+  --surface-sunken: #e5e9ef;
+  --line: rgb(22 32 54 / 0.1);
+  --line-strong: rgb(22 32 54 / 0.2);
+  --text-1: #141a26;
+  --text-2: #3f4a5c;
+  --text-3: #556071;
+  --accent: #2f4fb4;
+  --accent-strong: #233f96;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(47 79 180 / 0.12);
+
+  /* status roles (see §3) */
+  --ok: #17663f;       --ok-soft: rgb(23 102 63 / 0.12);
+  --warn: #8a4b04;     --warn-soft: rgb(217 119 6 / 0.14);
+  --danger: #b42318;   --danger-soft: rgb(180 35 24 / 0.1);
+  --neutral: #44506a;  --neutral-soft: rgb(68 80 106 / 0.12);
+
+  --selection: rgb(47 79 180 / 0.2);
+  --fill: rgb(22 32 54 / 0.06);
+  --fill-hover: rgb(22 32 54 / 0.1);
+  --scrim: rgb(16 24 40 / 0.28);
+  --thumb: #ffffff;
+  --thumb-shadow: 0 1px 3px rgb(16 24 40 / 0.12), 0 0 0 0.5px rgb(16 24 40 / 0.06);
+  --skeleton-a: #e3e8ee;  --skeleton-b: #edf0f4;
+
+  --e1: 0 1px 1px rgb(16 24 40 / 0.05), 0 0 0 1px var(--line);
+  --e2: 0 6px 18px rgb(16 24 40 / 0.12), 0 0 0 1px var(--line);
+  --e3: 0 18px 48px rgb(16 24 40 / 0.2), 0 0 0 1px var(--line);
+
+  --glass-fill: rgb(248 250 252 / 0.72);
+  --glass-fill-strong: rgb(248 250 252 / 0.88);
+  --glass-highlight: rgb(255 255 255 / 0.65);
+  --glass-edge: rgb(22 32 54 / 0.12);
+  --glass-shadow: 0 10px 30px rgb(16 24 40 / 0.14);
+  --solid-surface: #f5f7fa;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0c0f16;
+  --surface: #131823;
+  --surface-2: #181e2b;
+  --surface-sunken: #0d1118;
+  --line: rgb(220 228 245 / 0.09);
+  --line-strong: rgb(220 228 245 / 0.18);
+  --text-1: #e8ecf4;
+  --text-2: #aab3c5;
+  --text-3: #8d97aa;
+  --accent: #7f9cff;
+  --accent-strong: #a3b8ff;
+  --accent-ink: #0a1230;
+  --accent-soft: rgb(127 156 255 / 0.16);
+  --ok: #5fd391;       --ok-soft: rgb(95 211 145 / 0.14);
+  --warn: #f0a43a;     --warn-soft: rgb(240 164 58 / 0.16);
+  --danger: #f4837a;   --danger-soft: rgb(244 131 122 / 0.14);
+  --neutral: #a9b4cc;  --neutral-soft: rgb(169 180 204 / 0.14);
+  --selection: rgb(127 156 255 / 0.28);
+  --fill: rgb(220 228 245 / 0.08);
+  --fill-hover: rgb(220 228 245 / 0.13);
+  --scrim: rgb(0 0 0 / 0.5);
+  --thumb: #2a3344;
+  --thumb-shadow: 0 1px 3px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --skeleton-a: #171d29;  --skeleton-b: #1d2433;
+  --e1: 0 1px 1px rgb(0 0 0 / 0.4), 0 0 0 1px var(--line);
+  --e2: 0 8px 22px rgb(0 0 0 / 0.5), 0 0 0 1px var(--line);
+  --e3: 0 20px 56px rgb(0 0 0 / 0.65), 0 0 0 1px var(--line);
+  --glass-fill: rgb(19 24 35 / 0.7);
+  --glass-fill-strong: rgb(19 24 35 / 0.88);
+  --glass-highlight: rgb(255 255 255 / 0.1);
+  --glass-edge: rgb(220 228 245 / 0.14);
+  --glass-shadow: 0 12px 36px rgb(0 0 0 / 0.5);
+  --solid-surface: #141a25;
+}
+
+@media (prefers-contrast: more) {
+  :root:root {
+    --text-3: #353f50;
+    --line: rgb(22 32 54 / 0.28);
+    --line-strong: rgb(22 32 54 / 0.58);
+  }
+  :root:root[data-theme='dark'] {
+    --text-3: #bcc4d4;
+    --line: rgb(220 228 245 / 0.26);
+    --line-strong: rgb(220 228 245 / 0.5);
+  }
+}
