@@ -9,6 +9,9 @@ const schema = z.object({
   LOGIN_RATE_LIMIT: z.coerce.number().int().positive().default(20),
   DEMO_MODE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   REDIS_URL: z.string().url().optional(),
+  SMTP_URL: z.string().url().default('smtp://localhost:1025'),
+  DIGEST_EVERY_MS: z.coerce.number().int().min(1000).default(3_600_000),
+  MAIL_FROM: z.string().min(3).default('storekeeper@storekeeper.local'),
   DEMO_EMAIL_DOMAIN: z.string().min(1).default('storekeeper.local'),
 });
 
