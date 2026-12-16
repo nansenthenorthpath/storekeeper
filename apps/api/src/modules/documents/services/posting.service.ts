@@ -6,7 +6,7 @@ import { AppError, conflict, notFound } from '../../../common/errors/app-error';
 import { CLOCK, Clock } from '../../../infra/clock/clock';
 import { PrismaService, Tx } from '../../../infra/database/prisma.service';
 import { CatalogService } from '../../catalog';
-import { ApplyRequest, InboundLine, LedgerService, LineIssue, MoveLine, OutboundLine, PostingError } from '../../ledger';
+import { ApplyRequest, InboundLine, LedgerService, LineIssue, LinePick, MoveLine, OutboundLine, PostingError } from '../../ledger';
 import { WRITE_OFF_APPROVAL_LIMIT } from '../domain/approval';
 import { canTransition, displayNumber, DocumentStatus, DocumentType } from '../domain/state-machine';
 import { DocumentView } from '../dto/document.dto';
@@ -21,6 +21,8 @@ const MOVEMENT: Partial<Record<DocumentType, Pick<ApplyRequest, 'kind' | 'catego
   CELL_MOVE: { kind: 'CELL_MOVE', category: 'INTERNAL' },
   WRITE_OFF: { kind: 'WRITE_OFF', category: 'WRITE_OFF' },
 };
+
+const RESERVATION_TTL_MS = 24 * 3_600_000;
 
 const invalid = (status: string, type: DocumentType, verb: string): AppError =>
   conflict('INVALID_TRANSITION', `A ${status.toLowerCase()} ${type.toLowerCase()} cannot be ${verb}`);
@@ -39,8 +41,10 @@ export class PostingService {
     const doc = await this.documents.header(scope, id);
     await this.prisma.transaction(async (tx) => {
       const status = await this.lockStatus(tx, id);
+      if (doc.type === 'TRANSFER') throw invalid(status, doc.type, 'posted directly; ship and receive it');
       if (status === 'PENDING_APPROVAL' || !canTransition(doc.type, status, 'POSTED')) throw invalid(status, doc.type, 'posted');
-      await this.applyLines(tx, doc);
+      if (status === 'RESERVED') await this.consumeReservation(tx, doc);
+      else await this.applyLines(tx, doc);
       if (doc.type === 'WRITE_OFF') {
         const amount = await this.ledger.documentCost(tx, id);
         if (amount.gt(WRITE_OFF_APPROVAL_LIMIT)) throw this.approvalRequired(amount);
@@ -48,6 +52,61 @@ export class PostingService {
       await tx.document.update({ where: { id }, data: { status: 'POSTED', postedAt: this.clock.now(), version: { increment: 1 } } });
     });
     return this.documents.get(scope, id);
+  }
+
+  async reserve(scope: AccessScope, id: string): Promise<DocumentView> {
+    const doc = await this.documents.header(scope, id);
+    await this.prisma.transaction(async (tx) => {
+      const status = await this.lockStatus(tx, id);
+      if (!canTransition(doc.type, status, 'RESERVED')) throw invalid(status, doc.type, 'reserved');
+      const lines = await tx.documentLine.findMany({ where: { documentId: id }, orderBy: { position: 'asc' } });
+      if (!lines.length) throw conflict('EMPTY_DOCUMENT', 'Add at least one line before reserving');
+      const picks = await this.ledger.reserve(tx, {
+        documentId: id,
+        warehouseId: doc.warehouseId,
+        expiresAt: new Date(this.clock.now().getTime() + RESERVATION_TTL_MS),
+        lines: lines.map((line) => ({ ref: line.id, productId: line.productId, unit: line.unit, qty: new Decimal(line.qty.toString()), cellId: line.cellId, lotId: line.lotId })),
+      });
+      await this.writeAllocations(tx, id, picks);
+      await tx.document.update({ where: { id }, data: { status: 'RESERVED', version: { increment: 1 } } });
+    });
+    return this.documents.get(scope, id);
+  }
+
+  async release(scope: AccessScope, id: string): Promise<DocumentView> {
+    const doc = await this.documents.header(scope, id);
+    await this.prisma.transaction(async (tx) => {
+      const status = await this.lockStatus(tx, id);
+      if (status !== 'RESERVED') throw invalid(status, doc.type, 'released');
+      await this.releaseLocked(tx, id, doc.warehouseId);
+    });
+    return this.documents.get(scope, id);
+  }
+
+  async releaseLocked(tx: Tx, id: string, warehouseId: string): Promise<void> {
+    await this.ledger.release(tx, id, warehouseId);
+    await tx.lineAllocation.deleteMany({ where: { line: { documentId: id } } });
+    await tx.document.update({ where: { id }, data: { status: 'DRAFT', version: { increment: 1 } } });
+  }
+
+  private async consumeReservation(tx: Tx, doc: Document): Promise<void> {
+    const lines = await tx.documentLine.findMany({ where: { documentId: doc.id }, orderBy: { position: 'asc' }, include: { allocations: true } });
+    await this.ledger.consume(tx, {
+      documentId: doc.id,
+      warehouseId: doc.warehouseId,
+      ...MOVEMENT.SHIPMENT!,
+      now: this.clock.now(),
+      lines: lines.map((line) => ({ ref: line.id, allocations: line.allocations.map((a) => ({ cellId: a.cellId, lotId: a.lotId })) })),
+    });
+  }
+
+  private async writeAllocations(tx: Tx, documentId: string, picks: Map<string, LinePick[]>): Promise<void> {
+    await tx.lineAllocation.deleteMany({ where: { line: { documentId } } });
+    await tx.lineAllocation.createMany({
+      data: [...picks.entries()].flatMap(([lineId, list]) =>
+        list.map((p) => ({ lineId, cellId: p.cellId, lotId: p.lotId, qty: p.qty.toFixed(), auto: p.auto })),
+      ),
+    });
   }
 
   async submit(scope: AccessScope, id: string): Promise<DocumentView> {
@@ -92,13 +151,16 @@ export class PostingService {
     await this.prisma.transaction(async (tx) => {
       const status = await this.lockStatus(tx, id);
       if (!canTransition(doc.type, status, 'CANCELLED')) throw invalid(status, doc.type, 'reversed');
-      const blockers = await this.ledger.reverse(tx, id, doc.warehouseId);
+      if (doc.type === 'DISCREPANCY' && doc.parentId) throw conflict('REVERSE_WITH_TRANSFER', 'A discrepancy act is reversed together with its transfer');
+      const acts = doc.type === 'TRANSFER' ? await tx.document.findMany({ where: { parentId: id, type: 'DISCREPANCY', status: 'POSTED' }, select: { id: true } }) : [];
+      const actIds = acts.map((act) => act.id);
+      const blockers = await this.ledger.reverse(tx, [id, ...actIds]);
       if (blockers.length) {
         const lines = await tx.documentLine.findMany({ where: { documentId: id }, orderBy: { position: 'asc' }, include: { allocations: true } });
         const issues: LineIssue[] = [];
         for (const line of lines) {
           const touches = (cellId: string, lotId: string) =>
-            line.allocations.some((a) => a.lotId === lotId && (a.cellId === cellId || line.targetCellId === cellId));
+            line.allocations.some((a) => a.lotId === lotId && (doc.type === 'TRANSFER' || a.cellId === cellId || line.targetCellId === cellId));
           const blocker = blockers.find((b) => touches(b.cellId, b.lotId));
           if (!blocker) continue;
           issues.push({
@@ -111,8 +173,8 @@ export class PostingService {
         }
         throw new PostingError(issues);
       }
-      await tx.document.update({
-        where: { id },
+      await tx.document.updateMany({
+        where: { id: { in: [id, ...actIds] } },
         data: { status: 'CANCELLED', cancelReason: reason, cancelledBy: scope.userId, cancelledAt: this.clock.now(), version: { increment: 1 } },
       });
     });
@@ -173,11 +235,6 @@ export class PostingService {
         await tx.documentLine.update({ where: { id: line.ref }, data: { lotId: picks.get(line.ref)![0]!.lotId } });
       }
     }
-    await tx.lineAllocation.deleteMany({ where: { line: { documentId: doc.id } } });
-    await tx.lineAllocation.createMany({
-      data: [...picks.entries()].flatMap(([lineId, list]) =>
-        list.map((p) => ({ lineId, cellId: p.cellId, lotId: p.lotId, qty: p.qty.toFixed(), auto: p.auto })),
-      ),
-    });
+    await this.writeAllocations(tx, doc.id, picks);
   }
 }

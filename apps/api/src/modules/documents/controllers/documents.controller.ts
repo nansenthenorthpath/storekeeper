@@ -2,9 +2,10 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { ApiBearerAuth, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '../../../common/access-scope';
 import { Roles, Scope } from '../../../common/decorators';
-import { CreateDocumentDto, DocumentPage, DocumentQuery, DocumentView, RejectDocumentDto, ReverseDocumentDto, UpdateDocumentDto } from '../dto/document.dto';
+import { CreateDocumentDto, DocumentPage, DocumentQuery, DocumentView, ReceiveTransferDto, RejectDocumentDto, ReverseDocumentDto, UpdateDocumentDto } from '../dto/document.dto';
 import { DocumentsService } from '../services/documents.service';
 import { PostingService } from '../services/posting.service';
+import { TransfersService } from '../services/transfers.service';
 
 @ApiTags('documents')
 @ApiBearerAuth()
@@ -13,6 +14,7 @@ export class DocumentsController {
   constructor(
     private readonly documents: DocumentsService,
     private readonly posting: PostingService,
+    private readonly transfers: TransfersService,
   ) {}
 
   @Get()
@@ -55,6 +57,38 @@ export class DocumentsController {
   @ApiOkResponse({ type: DocumentView })
   post(@Scope() scope: AccessScope, @Param('id', ParseUUIDPipe) id: string): Promise<DocumentView> {
     return this.posting.post(scope, id);
+  }
+
+  @Roles('STOREKEEPER')
+  @Post(':id/reserve')
+  @HttpCode(200)
+  @ApiOkResponse({ type: DocumentView })
+  reserve(@Scope() scope: AccessScope, @Param('id', ParseUUIDPipe) id: string): Promise<DocumentView> {
+    return this.posting.reserve(scope, id);
+  }
+
+  @Roles('STOREKEEPER')
+  @Post(':id/release')
+  @HttpCode(200)
+  @ApiOkResponse({ type: DocumentView })
+  release(@Scope() scope: AccessScope, @Param('id', ParseUUIDPipe) id: string): Promise<DocumentView> {
+    return this.posting.release(scope, id);
+  }
+
+  @Roles('STOREKEEPER')
+  @Post(':id/ship')
+  @HttpCode(200)
+  @ApiOkResponse({ type: DocumentView })
+  ship(@Scope() scope: AccessScope, @Param('id', ParseUUIDPipe) id: string): Promise<DocumentView> {
+    return this.transfers.ship(scope, id);
+  }
+
+  @Roles('STOREKEEPER')
+  @Post(':id/receive')
+  @HttpCode(200)
+  @ApiOkResponse({ type: DocumentView })
+  receive(@Scope() scope: AccessScope, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReceiveTransferDto): Promise<DocumentView> {
+    return this.transfers.receive(scope, id, dto);
   }
 
   @Roles('STOREKEEPER')

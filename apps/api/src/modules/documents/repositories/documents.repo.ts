@@ -15,3 +15,9 @@ export async function nextNumber(tx: Tx, type: DocumentType, warehouseId: string
     RETURNING last`;
   return rows[0]!.last;
 }
+
+export async function lockReservedDocument(tx: Tx, documentId: string): Promise<boolean> {
+  const rows = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT id FROM documents WHERE id = ${documentId}::uuid AND status = 'RESERVED' FOR UPDATE SKIP LOCKED`;
+  return rows.length > 0;
+}

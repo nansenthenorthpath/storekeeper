@@ -17,7 +17,7 @@ import {
 } from 'class-validator';
 import { MONEY_PATTERN, QTY_PATTERN } from '../../../common/decimal';
 
-export const CREATABLE_TYPES = ['RECEIPT', 'SHIPMENT', 'CELL_MOVE', 'WRITE_OFF'] as const;
+export const CREATABLE_TYPES = ['RECEIPT', 'SHIPMENT', 'CELL_MOVE', 'TRANSFER', 'WRITE_OFF'] as const;
 const TYPES = ['RECEIPT', 'SHIPMENT', 'CELL_MOVE', 'TRANSFER', 'WRITE_OFF', 'ADJUSTMENT', 'DISCREPANCY'] as const;
 const STATUSES = ['DRAFT', 'RESERVED', 'PENDING_APPROVAL', 'IN_TRANSIT', 'POSTED', 'CANCELLED'] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,6 +36,7 @@ export class DocumentLineInput {
 export class CreateDocumentDto {
   @ApiProperty({ enum: CREATABLE_TYPES }) @IsIn(CREATABLE_TYPES) type: (typeof CREATABLE_TYPES)[number];
   @ApiProperty() @IsUUID() warehouseId: string;
+  @ApiPropertyOptional({ description: 'Required for a transfer' }) @IsOptional() @IsUUID() targetWarehouseId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) comment?: string;
   @ApiPropertyOptional({ description: 'Required for a write-off' }) @IsOptional() @IsString() @MaxLength(1000) reason?: string;
   @ApiProperty({ type: [DocumentLineInput] })
@@ -65,6 +66,21 @@ export class RejectDocumentDto {
 
 export class ReverseDocumentDto {
   @ApiProperty() @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)) @IsString() @IsNotEmpty() @MaxLength(1000) reason: string;
+}
+
+export class ReceivedLotInput {
+  @ApiProperty() @IsUUID() lotId: string;
+  @ApiPropertyOptional({ description: 'Required when qty is above zero' }) @IsOptional() @IsUUID() cellId?: string;
+  @ApiProperty({ example: '8', description: 'Quantity that actually arrived' }) @Matches(QTY_PATTERN) qty: string;
+}
+
+export class ReceiveTransferDto {
+  @ApiProperty({ type: [ReceivedLotInput] })
+  @IsArray()
+  @ArrayMaxSize(5000)
+  @ValidateNested({ each: true })
+  @Type(() => ReceivedLotInput)
+  lines: ReceivedLotInput[];
 }
 
 export class DocumentQuery {
@@ -113,6 +129,12 @@ export class DocumentSummary {
   @ApiProperty({ enum: STATUSES }) status: (typeof STATUSES)[number];
   @ApiProperty() warehouseId: string;
   @ApiProperty({ type: String, nullable: true }) targetWarehouseId: string | null;
+  @ApiProperty() warehouseName: string;
+  @ApiProperty({ type: String, nullable: true }) targetWarehouseName: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'The transfer a discrepancy act belongs to' }) parentId: string | null;
+  @ApiProperty({ type: String, nullable: true }) shippedAt: string | null;
+  @ApiProperty({ type: String, nullable: true }) shippedByName: string | null;
+  @ApiProperty({ type: String, nullable: true }) receivedByName: string | null;
   @ApiProperty() number: number;
   @ApiProperty() displayNumber: string;
   @ApiProperty() date: string;
@@ -132,7 +154,25 @@ export class DocumentSummary {
   @ApiProperty() lineCount: number;
 }
 
+export class DiscrepancyLineView {
+  @ApiProperty() productId: string;
+  @ApiProperty() sku: string;
+  @ApiProperty() productName: string;
+  @ApiProperty({ enum: ['PCS', 'KG'] }) unit: 'PCS' | 'KG';
+  @ApiProperty() lotId: string;
+  @ApiProperty() lotNumber: string;
+  @ApiProperty() qty: string;
+}
+
+export class DiscrepancyView {
+  @ApiProperty() id: string;
+  @ApiProperty() displayNumber: string;
+  @ApiProperty({ type: [DiscrepancyLineView] }) lines: DiscrepancyLineView[];
+}
+
 export class DocumentView extends DocumentSummary {
+  @ApiProperty({ type: DiscrepancyView, nullable: true }) discrepancy: DiscrepancyView | null;
+  @ApiProperty({ type: String, nullable: true, description: 'When the reservation ends by itself' }) reservedUntil: string | null;
   @ApiProperty({ type: [DocumentLineView] }) lines: DocumentLineView[];
 }
 

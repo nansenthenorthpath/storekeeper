@@ -312,6 +312,35 @@
         ]
       }
     },
+    "/api/warehouses/destinations": {
+      "get": {
+        "operationId": "WarehousesController_destinations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WarehouseOption"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "warehouses"
+        ]
+      }
+    },
     "/api/warehouses/{id}": {
       "patch": {
         "operationId": "WarehousesController_update",
@@ -1048,6 +1077,156 @@
         ]
       }
     },
+    "/api/documents/{id}/reserve": {
+      "post": {
+        "operationId": "DocumentsController_reserve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{id}/release": {
+      "post": {
+        "operationId": "DocumentsController_release",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{id}/ship": {
+      "post": {
+        "operationId": "DocumentsController_ship",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{id}/receive": {
+      "post": {
+        "operationId": "DocumentsController_receive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/api/documents/{id}/submit": {
       "post": {
         "operationId": "DocumentsController_submit",
@@ -1415,6 +1594,21 @@
           "name",
           "address",
           "timeZone"
+        ]
+      },
+      "WarehouseOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ]
       },
       "CreateWarehouseDto": {
@@ -1831,6 +2025,30 @@
             "type": "string",
             "nullable": true
           },
+          "warehouseName": {
+            "type": "string"
+          },
+          "targetWarehouseName": {
+            "type": "string",
+            "nullable": true
+          },
+          "parentId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The transfer a discrepancy act belongs to"
+          },
+          "shippedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "shippedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "receivedByName": {
+            "type": "string",
+            "nullable": true
+          },
           "number": {
             "type": "number"
           },
@@ -1899,6 +2117,12 @@
           "status",
           "warehouseId",
           "targetWarehouseId",
+          "warehouseName",
+          "targetWarehouseName",
+          "parentId",
+          "shippedAt",
+          "shippedByName",
+          "receivedByName",
           "number",
           "displayNumber",
           "date",
@@ -1935,6 +2159,67 @@
         "required": [
           "items",
           "nextCursor"
+        ]
+      },
+      "DiscrepancyLineView": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "PCS",
+              "KG"
+            ]
+          },
+          "lotId": {
+            "type": "string"
+          },
+          "lotNumber": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "sku",
+          "productName",
+          "unit",
+          "lotId",
+          "lotNumber",
+          "qty"
+        ]
+      },
+      "DiscrepancyView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "displayNumber": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscrepancyLineView"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "displayNumber",
+          "lines"
         ]
       },
       "AllocationView": {
@@ -2098,6 +2383,30 @@
             "type": "string",
             "nullable": true
           },
+          "warehouseName": {
+            "type": "string"
+          },
+          "targetWarehouseName": {
+            "type": "string",
+            "nullable": true
+          },
+          "parentId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The transfer a discrepancy act belongs to"
+          },
+          "shippedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "shippedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "receivedByName": {
+            "type": "string",
+            "nullable": true
+          },
           "number": {
             "type": "number"
           },
@@ -2159,6 +2468,20 @@
           "lineCount": {
             "type": "number"
           },
+          "discrepancy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscrepancyView"
+              }
+            ]
+          },
+          "reservedUntil": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the reservation ends by itself"
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -2172,6 +2495,12 @@
           "status",
           "warehouseId",
           "targetWarehouseId",
+          "warehouseName",
+          "targetWarehouseName",
+          "parentId",
+          "shippedAt",
+          "shippedByName",
+          "receivedByName",
           "number",
           "displayNumber",
           "date",
@@ -2189,6 +2518,8 @@
           "createdAt",
           "postedAt",
           "lineCount",
+          "discrepancy",
+          "reservedUntil",
           "lines"
         ]
       },
@@ -2245,11 +2576,16 @@
               "RECEIPT",
               "SHIPMENT",
               "CELL_MOVE",
+              "TRANSFER",
               "WRITE_OFF"
             ]
           },
           "warehouseId": {
             "type": "string"
+          },
+          "targetWarehouseId": {
+            "type": "string",
+            "description": "Required for a transfer"
           },
           "comment": {
             "type": "string"
@@ -2292,6 +2628,41 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "ReceivedLotInput": {
+        "type": "object",
+        "properties": {
+          "lotId": {
+            "type": "string"
+          },
+          "cellId": {
+            "type": "string",
+            "description": "Required when qty is above zero"
+          },
+          "qty": {
+            "type": "string",
+            "example": "8",
+            "description": "Quantity that actually arrived"
+          }
+        },
+        "required": [
+          "lotId",
+          "qty"
+        ]
+      },
+      "ReceiveTransferDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceivedLotInput"
+            }
+          }
+        },
+        "required": [
+          "lines"
         ]
       },
       "RejectDocumentDto": {
