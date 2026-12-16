@@ -5,15 +5,20 @@ import { DocumentEditorPage, DocumentsPage } from '../features/documents';
 import { StockPage } from '../features/stock';
 import { AppShell } from './AppShell';
 import { HomeRedirect } from './HomeRedirect';
+import { RouteError } from './RouteError';
 
 export const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
+  { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
   {
     element: <RequireAuth />,
+    errorElement: <RouteError />,
     children: [
       {
         element: <AppShell />,
         children: [
+          {
+            errorElement: <RouteError />,
+            children: [
           { index: true, element: <HomeRedirect /> },
           { path: 'documents', element: <DocumentsPage /> },
           { path: 'documents/new', element: <DocumentEditorPage /> },
@@ -21,6 +26,8 @@ export const router = createBrowserRouter([
           { path: 'stock', element: <StockPage /> },
           { path: 'admin', element: <AdminPage /> },
           { path: '*', element: <div className="state">Сторінку не знайдено</div> },
+            ],
+          },
         ],
       },
     ],

@@ -1,3 +1,4 @@
+import { usePageTitle } from '../../shared/lib/use-page-title';
 import { NavLink, useSearchParams } from 'react-router-dom';
 import { ProductsPanel } from './ProductsPanel';
 import { UsersPanel } from './UsersPanel';
@@ -10,6 +11,7 @@ const TABS = [
 ] as const;
 
 export function AdminPage() {
+  usePageTitle('Довідники');
   const [params] = useSearchParams();
   const tab = params.get('tab') ?? 'warehouses';
   return (

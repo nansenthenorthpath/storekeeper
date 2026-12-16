@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
 import { api, call, Schemas } from '../../shared/api-client/client';
 import { session } from '../../shared/lib/session';
 import { ErrorBanner } from '../../shared/ui/ErrorBanner';
@@ -13,7 +12,6 @@ const ROLES: Array<{ role: Account['role']; title: string; hint: string }> = [
 ];
 
 export function DemoLogin() {
-  const navigate = useNavigate();
   const accounts = useQuery({
     queryKey: ['demo-accounts'],
     queryFn: async () => {
@@ -25,10 +23,7 @@ export function DemoLogin() {
   });
   const login = useMutation({
     mutationFn: (email: string) => call(api.POST('/api/auth/demo-login', { body: { email } })),
-    onSuccess: (result) => {
-      session.set(result.accessToken);
-      navigate('/', { replace: true });
-    },
+    onSuccess: (result) => session.set(result.accessToken),
   });
   if (!accounts.data?.length) return null;
   return (
