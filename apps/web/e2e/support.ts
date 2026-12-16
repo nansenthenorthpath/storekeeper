@@ -8,8 +8,8 @@ export const demoEmails = {
 };
 
 export const pages: Record<Role, readonly string[]> = {
-  STOREKEEPER: ['/documents', '/documents/new?type=SHIPMENT', '/stock'],
-  MANAGER: ['/stock', '/documents'],
+  STOREKEEPER: ['/documents', '/documents/new?type=SHIPMENT', '/stock', '/inventory'],
+  MANAGER: ['/stock', '/documents', '/inventory'],
   ADMIN: ['/admin'],
 };
 
