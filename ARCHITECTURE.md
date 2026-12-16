@@ -398,11 +398,11 @@ Prisma migrations, forward-only. Triggers, checks and partial indexes are hand-w
 
 ### 9.1 Posting a document (rules 1, 2, 5, 10)
 
-All stock-changing operations take locks in one order. `documents` locks its own row first; steps 2 and 3 are taken inside `ledger` and defined once in `ledger/repositories/locks.ts`:
+All stock-changing operations take locks in one order. `documents` locks its own row first; steps 2 and 3 are taken inside `ledger`:
 
 1. the document row, `FOR UPDATE`
-2. affected `cells`, sorted by id, `FOR SHARE`
-3. affected `warehouse_product_stock` rows, sorted by `(warehouse_id, product_id)`, `FOR UPDATE`
+2. affected `warehouse_product_stock` rows, sorted by `(warehouse_id, product_id)`, `FOR UPDATE` — this is what serialises postings
+3. affected `cells`, `FOR SHARE` — shared, so postings never wait on each other here; it only makes an admin's block wait for postings in flight
 
 ```mermaid
 sequenceDiagram
@@ -670,13 +670,15 @@ Thin vertical slices; each ends with its mandatory tests green. The riskiest par
 | --- | --- | --- |
 | 0 | workspace, compose, env validation, auth, roles, CI, boundary lint | `docker compose up` shows a login page |
 | 1 | catalog + admin screens; ledger schema with triggers; receipt and shipment posting | **test 1** (20 parallel shipments) passes; pool size ≥ 20 in the test |
-| 2 | FEFO, expiry, cell blocking, write-off with approval, reversal, numbering | tests 3, 4, 7 |
+| 2 | FEFO, expiry, cell blocking, cell moves, write-off with approval, reversal, numbering (count holds move to step 5, where inventories exist) | tests 3, 4, 7 |
 | 3 | reservations; transfers with discrepancy acts | tests 2, 5 |
 | 4 | style system from `docs/STYLE.md` (tokens, primitives, status helper, guards), then document UI: scanner queue, autosave, per-line errors, stock screen | test 9; 500-line document checked by hand; style guards and axe checks green |
 | 5 | inventory, manager and phone screens, live progress | test 6 |
 | 6 | full seed, checkpoints, four reports + CSV, reconciliation | test 8; benchmarks recorded |
 | 7 | imports, notifications, expiry digest, dashboard | 10k-row file imported; one email per warehouse in Mailpit |
 | 8 | README, ADRs, polish of loading / empty / error states | clean clone runs with the documented commands |
+
+Cross-cutting page features (offline banner, shortcuts, settings and so on) are assigned to these steps row by row in [`docs/PAGE-BASELINE.md`](docs/PAGE-BASELINE.md).
 
 Start a small version of the seed generator in step 1; leaving 1M rows to step 6 is how report performance becomes a last-day surprise.
 
@@ -705,6 +707,7 @@ Steps 0 and 1 map to these branches:
 | #6 | `feat/6-document-editor` | document list and editor, scan queue (test 9), per-line errors |
 | #7 | `feat/7-demo-mode` | one-click demo sign-in per role |
 | #8 | `docs/8-readme` | README, contributing guide, templates |
+| #9 | `feat/9-expiry-blocking-writeoff-reversal` | step 2: expiry, blocked cells, cell moves, write-off approval, reversal, page baseline |
 
 ## 18. Frontend notes for the hard requirements
 
