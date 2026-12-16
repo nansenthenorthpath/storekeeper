@@ -7,6 +7,7 @@ import { ReportsPage } from '../features/reports';
 import { HomePage } from '../features/home';
 import { ImportNewPage, ImportPage } from '../features/imports';
 import { StockPage } from '../features/stock';
+import { SettingsPage } from '../features/settings';
 import { AppShell } from './AppShell';
 import { HomeRedirect } from './HomeRedirect';
 import { RouteError } from './RouteError';
@@ -36,6 +37,7 @@ export const router = createBrowserRouter([
           { path: 'inventory/:id/cells/:cellId', element: <CountPage /> },
           { path: 'reports', element: <ReportsPage /> },
           { path: 'admin', element: <AdminPage /> },
+          { path: 'settings', element: <SettingsPage /> },
           { path: '*', element: <div className="state">Page not found</div> },
             ],
           },

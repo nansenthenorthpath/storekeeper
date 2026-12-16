@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MotionGlobalConfig } from 'motion/react';
 import { AccountMenu, initials } from './AccountMenu';
@@ -21,12 +22,12 @@ describe('AccountMenu', () => {
   const open = (name = 'Olena Koval') => {
     MotionGlobalConfig.skipAnimations = true;
     signOut.mockReset();
-    render(<AccountMenu name={name} role="MANAGER" onSignOut={signOut} />);
+    render(<MemoryRouter><AccountMenu name={name} role="MANAGER" onSignOut={signOut} /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: `Account: ${name}` }));
   };
 
   it('shows only initials until it is opened', () => {
-    render(<AccountMenu name="Olena Koval" role="MANAGER" onSignOut={signOut} />);
+    render(<MemoryRouter><AccountMenu name="Olena Koval" role="MANAGER" onSignOut={signOut} /></MemoryRouter>);
     expect(screen.getByRole('button', { name: 'Account: Olena Koval' }).textContent).toBe('OK');
     expect(screen.queryByText('Manager')).toBeNull();
   });

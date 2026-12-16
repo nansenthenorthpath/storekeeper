@@ -5,6 +5,7 @@ import { session } from '../../shared/lib/session';
 import { usePageTitle } from '../../shared/lib/use-page-title';
 import { useMe } from '../auth';
 import { WarehouseSelect } from '../catalog';
+import { RecentImports } from './RecentImports';
 
 export function ImportNewPage() {
   usePageTitle('Import invoice');
@@ -33,8 +34,9 @@ export function ImportNewPage() {
   }
 
   return (
+    <div className="import-new">
+    <h1 className="visually-hidden">Import invoice</h1>
     <form className="panel form-narrow" onSubmit={submit}>
-      <h1 className="visually-hidden">Import invoice</h1>
       <label className="field">Warehouse<WarehouseSelect value={warehouseId} onChange={setChosen} /></label>
       <label className="field">
         Supplier file
@@ -46,5 +48,7 @@ export function ImportNewPage() {
         <button className="btn btn-primary" disabled={!file || !warehouseId || busy}>{busy ? 'Uploading…' : 'Upload'}</button>
       </div>
     </form>
+    <RecentImports />
+    </div>
   );
 }

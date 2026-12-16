@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { Popover } from '../../shared/ui/Glass';
 
 const ROLE = { STOREKEEPER: 'Storekeeper', MANAGER: 'Manager', ADMIN: 'Administrator' } as const;
@@ -23,6 +24,7 @@ export function AccountMenu({ name, email, role, onSignOut }: Props) {
         {email && <span className="account-email">{email}</span>}
         <span className="pill pill-neutral">{ROLE[role]}</span>
       </div>
+      <Link className="btn account-link" to="/settings">Settings</Link>
       <button type="button" className="btn btn-danger" onClick={onSignOut}>
         Sign out
       </button>
