@@ -718,6 +718,7 @@ Steps 0 and 1 map to these branches:
 | #13 | `feat/13-inventory` | step 5: inventories, blind counting, recounts, count holds, adjustment posting, live progress |
 | #14 | `feat/14-reports` | step 6: four reports with CSV export, monthly checkpoints, reconciliation, 1M-movement seed and benchmark |
 | #15 | `feat/15-jobs` | step 7: outbox and low-stock notifications, expiry digest emails, invoice import (CSV, XLSX), home dashboard |
+| #16 | `feat/16-polish` | step 8: ADRs, README, stock on a date, past imports, unread badge, cell picker for inventories, settings, keyboard shortcuts |
 
 ## 18. Frontend notes for the hard requirements
 
