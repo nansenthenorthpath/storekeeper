@@ -86,8 +86,12 @@ services:
       <<: *db-urls
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me}
+      SMTP_URL: smtp://mailpit:1025
+      DIGEST_EVERY_MS: ${DIGEST_EVERY_MS:-3600000}
     command: ['node', 'dist/worker.js']
     depends_on:
+      mailpit:
+        condition: service_started
       migrate:
         condition: service_completed_successfully
       redis:

@@ -41,7 +41,7 @@ export class CreateDocumentDto {
   @ApiPropertyOptional({ description: 'Required for a write-off' }) @IsOptional() @IsString() @MaxLength(1000) reason?: string;
   @ApiProperty({ type: [DocumentLineInput] })
   @IsArray()
-  @ArrayMaxSize(2000)
+  @ArrayMaxSize(10_000)
   @ValidateNested({ each: true })
   @Type(() => DocumentLineInput)
   lines: DocumentLineInput[];
@@ -54,7 +54,7 @@ export class UpdateDocumentDto {
   @ApiPropertyOptional({ type: [DocumentLineInput] })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(2000)
+  @ArrayMaxSize(10_000)
   @ValidateNested({ each: true })
   @Type(() => DocumentLineInput)
   lines?: DocumentLineInput[];

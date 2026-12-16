@@ -12,6 +12,6 @@ import { TransfersService } from './services/transfers.service';
   imports: [CatalogModule, LedgerModule],
   controllers: [DocumentsController],
   providers: [DocumentsService, PostingService, TransfersService, ReservationSweepService, AdjustmentsService],
-  exports: [ReservationSweepService, AdjustmentsService],
+  exports: [DocumentsService, ReservationSweepService, AdjustmentsService],
 })
 export class DocumentsModule {}

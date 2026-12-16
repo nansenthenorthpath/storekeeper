@@ -557,7 +557,7 @@ A crashed job restarts from the last committed batch: rows are upserted by `(imp
 
 The relay dispatches through the `EventHandler` registry (§6.3): modules register handlers for event types in `app/`, and `infra/outbox` imports none of them.
 
-**As built in step 5:** inventory progress events are emitted straight after commit, without the outbox or the Redis adapter. Losing one costs nothing (the client refetches on reconnect). Both arrive with notifications in step 7, where an event must not be lost.
+**As built in step 7:** low-stock events are written to the outbox by a database trigger in the posting transaction and relayed by the worker. Instead of the Socket.IO Redis adapter, the worker publishes room names to one Redis channel and every API instance subscribes and emits to its own sockets; payloads carry ids only, so this is all the fan-out needs. Inventory progress events are still emitted straight after commit by the API instance that handled the request, because losing one costs nothing (the client refetches on reconnect). A receipt line needs a cell, so finalising an import takes the receiving cell, editable per line in the draft.
 
 **Outbox** exists because a low-stock alert must not be lost if the process dies right after commit, and must not be sent if the posting rolls back. Publishing to Redis directly after commit was rejected for the first reason.
 
@@ -717,6 +717,7 @@ Steps 0 and 1 map to these branches:
 | #12 | `feat/12-document-ui` | step 4, second half: draft autosave with stale-version handling, cell picker with stock per cell, undo for a removed line, virtualised 500-line editor |
 | #13 | `feat/13-inventory` | step 5: inventories, blind counting, recounts, count holds, adjustment posting, live progress |
 | #14 | `feat/14-reports` | step 6: four reports with CSV export, monthly checkpoints, reconciliation, 1M-movement seed and benchmark |
+| #15 | `feat/15-jobs` | step 7: outbox and low-stock notifications, expiry digest emails, invoice import (CSV, XLSX), home dashboard |
 
 ## 18. Frontend notes for the hard requirements
 

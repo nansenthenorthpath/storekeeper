@@ -4,6 +4,8 @@ import { LoginPage, RequireAuth } from '../features/auth';
 import { DocumentEditorPage, DocumentsPage } from '../features/documents';
 import { CountPage, InventoryListPage, InventoryPage } from '../features/inventory';
 import { ReportsPage } from '../features/reports';
+import { HomePage } from '../features/home';
+import { ImportNewPage, ImportPage } from '../features/imports';
 import { StockPage } from '../features/stock';
 import { AppShell } from './AppShell';
 import { HomeRedirect } from './HomeRedirect';
@@ -22,6 +24,9 @@ export const router = createBrowserRouter([
             errorElement: <RouteError />,
             children: [
           { index: true, element: <HomeRedirect /> },
+          { path: 'home', element: <HomePage /> },
+          { path: 'imports/new', element: <ImportNewPage /> },
+          { path: 'imports/:id', element: <ImportPage /> },
           { path: 'documents', element: <DocumentsPage /> },
           { path: 'documents/new', element: <DocumentEditorPage /> },
           { path: 'documents/:id', element: <DocumentEditorPage /> },

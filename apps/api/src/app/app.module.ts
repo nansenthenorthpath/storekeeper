@@ -11,9 +11,12 @@ import { CatalogModule } from '../modules/catalog';
 import { DocumentsModule } from '../modules/documents';
 import { IdentityModule } from '../modules/identity';
 import { InventoryModule } from '../modules/inventory';
+import { ImportsModule } from '../modules/imports';
 import { LedgerModule } from '../modules/ledger';
 import { ReconciliationModule } from '../modules/reconciliation';
 import { ReportingModule } from '../modules/reporting';
+import { OutboxModule } from '../infra/outbox';
+import { NotificationsModule } from '../modules/notifications';
 import { HealthController } from './health.controller';
 
 @Module({})
@@ -33,6 +36,9 @@ export class AppModule {
         DocumentsModule,
         InventoryModule,
         ReportingModule,
+        OutboxModule,
+        NotificationsModule,
+        ImportsModule,
         ReconciliationModule,
       ],
       controllers: [HealthController],

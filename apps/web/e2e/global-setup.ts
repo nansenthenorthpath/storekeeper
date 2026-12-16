@@ -18,6 +18,8 @@ function compose(...args: string[]) {
       WEB_PORT: process.env.E2E_WEB_PORT ?? '18080',
       DB_PORT: process.env.E2E_DB_PORT ?? '15433',
       REDIS_PORT: process.env.E2E_REDIS_PORT ?? '16379',
+      MAILPIT_UI_PORT: process.env.E2E_MAILPIT_UI_PORT ?? '18025',
+      MAILPIT_SMTP_PORT: process.env.E2E_MAILPIT_SMTP_PORT ?? '11025',
       DEMO_MODE: 'true',
       DEMO_EMAIL_DOMAIN: 'storekeeper.local',
     },
@@ -47,7 +49,7 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
 export default async function globalSetup(config: FullConfig) {
   const baseURL = config.projects[0]!.use.baseURL!;
   try {
-    compose('up', '-d', '--build', 'web');
+    compose('up', '-d', '--build', 'web', 'worker');
     await waitUntilReady(baseURL);
     const accounts = await json<{ email: string; role: string }[]>(`${baseURL}/api/auth/demo-accounts`);
     const admin = accounts.find((a) => a.role === 'ADMIN');

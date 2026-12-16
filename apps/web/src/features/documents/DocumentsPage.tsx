@@ -62,6 +62,7 @@ export function DocumentsPage() {
                   <span aria-hidden="true">+</span> {label}
                 </Link>
               ))}
+              <Link className="btn" to={`/imports/new?warehouseId=${newFor}`}>Import invoice</Link>
             </div>
           </div>
         )}

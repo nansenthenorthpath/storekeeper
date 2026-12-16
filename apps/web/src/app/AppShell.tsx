@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Brand } from '../shared/ui/Brand';
 import { Glass } from '../shared/ui/Glass';
-import { DirectoryIcon, InventoryIcon, ReportsIcon, DocumentsIcon, StockIcon } from '../shared/ui/icons';
+import { DirectoryIcon, HomeIcon, InventoryIcon, ReportsIcon, DocumentsIcon, StockIcon } from '../shared/ui/icons';
 import { springs } from '../shared/ui/motion';
 import { session } from '../shared/lib/session';
 import { AccountMenu, useMe } from '../features/auth';
@@ -37,6 +37,7 @@ export function AppShell() {
         <Brand />
         <nav aria-label="Main">
           <Glass strong className="nav-material" aria-hidden="true" />
+          {role && role !== 'ADMIN' && <Tab to="/home" label="Home" icon={<HomeIcon size={22} />} />}
           {role !== 'ADMIN' && <Tab to="/documents" label="Documents" icon={<DocumentsIcon size={22} />} />}
           <Tab to="/stock" label="Stock" icon={<StockIcon size={22} />} />
           {role && role !== 'ADMIN' && <Tab to="/inventory" label="Inventory" icon={<InventoryIcon size={22} />} />}

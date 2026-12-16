@@ -91,7 +91,7 @@ export class DocumentsService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  async create(scope: AccessScope, dto: CreateDocumentDto): Promise<DocumentView> {
+  async create(scope: AccessScope, dto: CreateDocumentDto, importId?: string): Promise<DocumentView> {
     assertWarehouse(scope, dto.warehouseId);
     const reason = dto.reason?.trim() || null;
     if (dto.type === 'WRITE_OFF' && !reason) throw badRequest('REASON_REQUIRED', 'A write-off needs a reason');
@@ -105,7 +105,7 @@ export class DocumentsService {
     const lines = await this.validateLines(dto.type, dto.warehouseId, dto.lines);
     const now = this.clock.now();
     const year = localYear(now, warehouse.timeZone);
-    const id = await this.prisma.transaction(async (tx) => {
+    const id = await this.prisma.$transaction(async (tx) => {
       const number = await nextNumber(tx, dto.type, dto.warehouseId, year);
       const doc = await tx.document.create({
         data: {
@@ -118,11 +118,12 @@ export class DocumentsService {
           authorId: scope.userId,
           comment: dto.comment,
           reason,
+          importId,
         },
       });
       await this.insertLines(tx, doc.id, dto.type, lines);
       return doc.id;
-    });
+    }, { maxWait: 15_000, timeout: importId ? 120_000 : 30_000 });
     return this.get(scope, id);
   }
 

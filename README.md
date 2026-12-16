@@ -2,7 +2,7 @@
 
 Warehouse stock accounting with document posting, lots and expiry (FEFO), per-warehouse access and an append-only movement ledger. NestJS + PostgreSQL + React. The design is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Status: delivery steps 0–6 of the plan (§17). See "What is not done yet".
+Status: delivery steps 0–7 of the plan (§17). See "What is not done yet".
 
 ## Run it
 
@@ -72,6 +72,10 @@ scripts/      dev runner and architecture check
 docs/         contributing guide, visual style system (STYLE.md), per-page checklist (PAGE-BASELINE.md)
 ```
 
+## Background jobs
+
+The `worker` service parses invoice imports, relays low-stock events from the outbox, builds report checkpoints and sends the daily expiry digest. Emails from a local run are caught by Mailpit at http://localhost:8025. The digest job runs hourly; set `DIGEST_EVERY_MS` to run it more often while trying it out. For a real mail server set `SMTP_URL` and `MAIL_FROM` on the worker.
+
 ## Reports performance
 
 A closed month never changes (there is no back-dating), so the worker precomputes a balance checkpoint and turnover totals per warehouse and month. A report reads the nearest checkpoint and only the movements after it, through a covering index on `(warehouse_id, occurred_at)`.
@@ -101,7 +105,7 @@ pnpm --filter @storekeeper/api bench:reports
 
 ## What is not done yet
 
-Steps 7–8 of the plan: invoice imports, notifications, expiry emails and the dashboard. From the style guide, the highlight animations for an accepted scan and for a stock change are still to do.
+Step 8 of the plan (polish), and production hardening. From the style guide, the highlight animations for an accepted scan and for a stock change are still to do.
 
 ## Contributing
 
