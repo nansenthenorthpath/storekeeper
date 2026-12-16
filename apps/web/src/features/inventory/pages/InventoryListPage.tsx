@@ -6,7 +6,7 @@ import { ErrorBanner } from '../../../shared/ui/ErrorBanner';
 import { Pill } from '../../../shared/ui/Pill';
 import { QueryState } from '../../../shared/ui/QueryState';
 import { useMe } from '../../auth';
-import { useWarehouses } from '../../catalog';
+import { useCells, useWarehouses } from '../../catalog';
 import { startInventory, useInventories } from '../api';
 import { INVENTORY_STATUS } from '../model/labels';
 
@@ -15,10 +15,14 @@ function StartForm() {
   const warehouses = useWarehouses();
   const [warehouseId, setWarehouseId] = useState('');
   const [zones, setZones] = useState('');
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const target = warehouseId || warehouses.data?.[0]?.id;
+  const cells = useCells(picking ? target : undefined);
   const start = useMutation({
     mutationFn: () => {
       const list = zones.split(',').map((z) => z.trim()).filter(Boolean);
-      return startInventory({ warehouseId: warehouseId || warehouses.data![0]!.id, ...(list.length ? { zones: list } : {}) });
+      return startInventory({ warehouseId: target!, ...(picking ? { cellIds: picked } : list.length ? { zones: list } : {}) });
     },
     onSuccess: (created) => navigate(`/inventory/${created.id}`),
   });
@@ -26,15 +30,27 @@ function StartForm() {
     <form className="panel row" onSubmit={(e) => { e.preventDefault(); start.mutate(); }}>
       <label className="field">
         Warehouse
-        <select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+        <select value={warehouseId} onChange={(e) => { setWarehouseId(e.target.value); setPicked([]); }}>
           {warehouses.data?.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
       </label>
-      <label className="field" style={{ flex: 1 }}>
+      {!picking && <label className="field" style={{ flex: 1 }}>
         Zones
         <input value={zones} onChange={(e) => setZones(e.target.value)} placeholder="All zones, or e.g. A, B" />
-      </label>
-      <button className="btn btn-primary" disabled={start.isPending || !warehouses.data?.length}>Start inventory</button>
+      </label>}
+      <button type="button" className="btn" aria-expanded={picking} onClick={() => setPicking(!picking)}>{picking ? 'Choose by zone' : 'Choose cells'}</button>
+      <button className="btn btn-primary" disabled={start.isPending || !target || (picking && !picked.length)}>{picking && picked.length ? `Start inventory (${picked.length} ${picked.length === 1 ? 'cell' : 'cells'})` : 'Start inventory'}</button>
+      {picking && (
+        <fieldset className="cell-pick">
+          <legend className="visually-hidden">Cells to count</legend>
+          {cells.data?.filter((c) => c.kind === 'STORAGE').map((c) => (
+            <label key={c.id}>
+              <input type="checkbox" checked={picked.includes(c.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, c.id] : picked.filter((x) => x !== c.id))} />
+              <span className="mono">{c.code}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       {start.error ? <ErrorBanner error={start.error} failed="Inventory not started" /> : null}
     </form>
   );
