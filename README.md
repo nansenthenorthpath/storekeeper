@@ -2,7 +2,7 @@
 
 Warehouse stock accounting with document posting, lots and expiry (FEFO), per-warehouse access and an append-only movement ledger. NestJS + PostgreSQL + React. The design is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Status: delivery steps 0–2 of the plan (§17), plus the scanner queue and per-line errors from step 4. See "What is not done yet".
+Status: delivery steps 0–3 of the plan (§17), plus the scanner queue and per-line errors from step 4. See "What is not done yet".
 
 ## Run it
 
@@ -47,7 +47,7 @@ pnpm test:e2e   # API against real PostgreSQL and Redis in Testcontainers
 pnpm lint && pnpm arch && pnpm typecheck
 ```
 
-Mandatory tests from the brief that exist so far: 1 (parallel shipments), 3 (FEFO, unit), 4 (refused reversal, e2e), 7 (expiry by time zone incl. DST, unit) and 9 (rapid scans). The end-to-end suite includes the brief's test 1: 20 parallel shipments of 200 against 2,000 on hand give exactly 10 successes, 10 `INSUFFICIENT_STOCK` and a balance of zero. Removing the row lock in `ledger/repositories/locks.ts` makes it fail. Test 9 (ten rapid scans, none lost or doubled) is a component test in the web app.
+Mandatory tests from the brief that exist so far: 1 (parallel shipments), 2 (reservation blocks and is released automatically, e2e), 3 (FEFO, unit), 4 (refused reversal, e2e), 5 (transfer received short, e2e), 7 (expiry by time zone incl. DST, unit) and 9 (rapid scans). The end-to-end suite includes the brief's test 1: 20 parallel shipments of 200 against 2,000 on hand give exactly 10 successes, 10 `INSUFFICIENT_STOCK` and a balance of zero. Removing the row lock in `ledger/repositories/locks.ts` makes it fail. Test 9 (ten rapid scans, none lost or doubled) is a component test in the web app.
 
 ## How correctness is ensured
 
@@ -56,6 +56,8 @@ Mandatory tests from the brief that exist so far: 1 (parallel shipments), 3 (FEF
 - **Concurrency.** Posting locks the document, then the (warehouse, product) rows it touches in sorted order (`SELECT … FOR UPDATE`), so parallel shipments serialise per product and never deadlock.
 - **Expiry and blocking.** Whether a lot is expired is evaluated at the moment of use in the warehouse's time zone, by the same rule in TypeScript and in SQL (a test asserts they agree). Triggers refuse movements of an expired lot (except write-off and reversal) and movements touching a blocked cell (except moving goods out).
 - **Write-offs and reversals.** A write-off over 10,000 UAH at the cost of the lots actually picked cannot be posted without a manager; the database checks this too. A reversal inserts opposite movements and is refused, line by line, if any cell would go negative.
+- **Reservations.** Reserved quantities are maintained by a database trigger from reservation rows. A reserved shipment posts exactly the lots it holds. A separate worker process releases reservations after 24 hours (BullMQ, every minute); posting an expired one is refused even before the worker has run.
+- **Transfers.** Shipping moves goods into the destination's transit cell, receiving moves what arrived into its cells and posts a discrepancy act for the rest, all in one transaction.
 - **Errors you can act on.** A failed posting lists every failing line with requested and available quantity. The editor highlights those lines.
 - **Exact numbers.** Quantities are `numeric(14,3)` and travel as decimal strings. Floats are banned by lint.
 - **Boundaries.** Modules import each other only through `index.ts`, following an allowed graph enforced by `eslint-plugin-boundaries`, plus a cycle check in CI (`pnpm arch`).
@@ -72,7 +74,7 @@ docs/         contributing guide, visual style system (STYLE.md), per-page check
 
 ## What is not done yet
 
-Steps 3–8 of the plan: reservations, transfers between warehouses, inventory counting with count holds, reports and CSV, imports, notifications, the background worker, and the 1M-movement seed with benchmarks. The shipment cell picker lists every cell rather than only cells holding the product.
+Steps 4–8 of the plan: the style system, inventory counting with count holds, reports and CSV, imports, notifications, and the 1M-movement seed with benchmarks. The shipment cell picker lists every cell rather than only cells holding the product.
 
 ## Contributing
 

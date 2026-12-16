@@ -377,6 +377,8 @@ Each warehouse has one system cell of kind `TRANSIT`. Goods on their way to ware
 | Receive 8 of 10 in B (receive lines are per product and lot, so the shortage belongs to specific lots) | −8 transit, +8 in B's target cell; an auto-created, auto-posted `DISCREPANCY` document with `parent_id` = transfer: −2 transit |
 | Result | history explains all 10 units: 8 received, 2 on a named discrepancy act |
 
+Movement categories, which the turnover report groups by: the source leg of a shipment is `TRANSFER_OUT`, both transit legs are `INTERNAL`, the leg into B's storage cell is `TRANSFER_IN`, and the shortage on the discrepancy act is `WRITE_OFF`. The expiry rule applies to storage cells only, so goods may expire on the way and still be received. A posted transfer and its act are reversed together in one transaction; the act cannot be reversed alone.
+
 ### 8.4 Indexes for the hot paths
 
 | Query | Index |
@@ -708,6 +710,7 @@ Steps 0 and 1 map to these branches:
 | #7 | `feat/7-demo-mode` | one-click demo sign-in per role |
 | #8 | `docs/8-readme` | README, contributing guide, templates |
 | #9 | `feat/9-expiry-blocking-writeoff-reversal` | step 2: expiry, blocked cells, cell moves, write-off approval, reversal, page baseline |
+| #10 | `feat/10-reservations-transfers` | step 3: reservations with automatic release, transfers, discrepancy acts, worker |
 
 ## 18. Frontend notes for the hard requirements
 
