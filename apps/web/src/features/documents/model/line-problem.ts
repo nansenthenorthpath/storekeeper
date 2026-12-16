@@ -5,6 +5,11 @@ const TEXT: Record<string, string> = {
   CELL_BLOCKED: 'Комірка заблокована',
   LOT_EXPIRED: 'Партія прострочена, її можна лише списати',
   LOT_REQUIRED: 'Вкажіть номер партії та термін придатності',
+  OVER_RECEIVED: 'Отримано більше, ніж відправлено',
+  LOT_NOT_IN_TRANSFER: 'Цієї партії немає в переміщенні',
+  CELL_REQUIRED: 'Оберіть комірку',
+  CELL_NOT_IN_WAREHOUSE: 'Комірка належить іншому складу',
+  FRACTIONAL_PIECES: 'Для штук — лише цілі числа',
 };
 
 const positive = (value: string | undefined): value is string => value !== undefined && value !== '0';

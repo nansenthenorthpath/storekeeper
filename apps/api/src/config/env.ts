@@ -8,6 +8,7 @@ const schema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:5173,http://localhost:8080'),
   LOGIN_RATE_LIMIT: z.coerce.number().int().positive().default(20),
   DEMO_MODE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  REDIS_URL: z.string().url().optional(),
   DEMO_EMAIL_DOMAIN: z.string().min(1).default('storekeeper.local'),
 });
 

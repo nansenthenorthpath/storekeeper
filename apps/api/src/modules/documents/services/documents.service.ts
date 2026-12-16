@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { AccessScope, assertWarehouse, warehouseFilter } from '../../../common/access-scope';
+import { AccessScope, assertWarehouse, canAccessWarehouse, warehouseFilter } from '../../../common/access-scope';
 import { dec, fmt } from '../../../common/decimal';
 import { badRequest, conflict, forbidden, notFound } from '../../../common/errors/app-error';
 import { localDate, localYear } from '../../../common/time/local-date';
@@ -22,11 +22,24 @@ import { nextNumber } from '../repositories/documents.repo';
 
 const summaryInclude = {
   author: { select: { name: true } },
+  warehouse: { select: { name: true } },
+  targetWarehouse: { select: { name: true } },
+  shipper: { select: { name: true } },
+  receiver: { select: { name: true } },
   approver: { select: { name: true } },
   canceller: { select: { name: true } },
   _count: { select: { lines: true } },
 } as const;
 type SummaryRow = Prisma.DocumentGetPayload<{ include: typeof summaryInclude }>;
+
+type Access = 'source' | 'target' | 'read';
+
+function assertAccess(scope: AccessScope, doc: { type: DocumentType; status: string; warehouseId: string; targetWarehouseId: string | null }, access: Access): void {
+  const asTarget = doc.targetWarehouseId !== null && canAccessWarehouse(scope, doc.targetWarehouseId);
+  if (access === 'target' && doc.targetWarehouseId) return assertWarehouse(scope, doc.targetWarehouseId);
+  if (access === 'read' && asTarget && doc.status !== 'DRAFT') return;
+  assertWarehouse(scope, doc.warehouseId);
+}
 
 const isoDate = (value: Date) => value.toISOString().slice(0, 10);
 
@@ -37,6 +50,12 @@ function toSummary(row: SummaryRow): DocumentSummary {
     status: row.status,
     warehouseId: row.warehouseId,
     targetWarehouseId: row.targetWarehouseId,
+    warehouseName: row.warehouse.name,
+    targetWarehouseName: row.targetWarehouse?.name ?? null,
+    parentId: row.parentId,
+    shippedAt: row.shippedAt?.toISOString() ?? null,
+    shippedByName: row.shipper?.name ?? null,
+    receivedByName: row.receiver?.name ?? null,
     number: row.number,
     displayNumber: displayNumber(row.type, row.year, row.number),
     date: isoDate(row.date),
@@ -76,6 +95,12 @@ export class DocumentsService {
     assertWarehouse(scope, dto.warehouseId);
     const reason = dto.reason?.trim() || null;
     if (dto.type === 'WRITE_OFF' && !reason) throw badRequest('REASON_REQUIRED', 'A write-off needs a reason');
+    const targetWarehouseId = dto.type === 'TRANSFER' ? dto.targetWarehouseId : undefined;
+    if (dto.type === 'TRANSFER') {
+      if (!targetWarehouseId) throw badRequest('TARGET_WAREHOUSE_REQUIRED', 'Choose the warehouse the goods go to');
+      if (targetWarehouseId === dto.warehouseId) throw badRequest('SAME_WAREHOUSE', 'Source and destination warehouse are the same');
+      await this.catalog.getWarehouse(targetWarehouseId);
+    }
     const warehouse = await this.catalog.getWarehouse(dto.warehouseId);
     const lines = await this.validateLines(dto.type, dto.warehouseId, dto.lines);
     const now = this.clock.now();
@@ -86,6 +111,7 @@ export class DocumentsService {
         data: {
           type: dto.type,
           warehouseId: dto.warehouseId,
+          targetWarehouseId,
           year,
           number,
           date: new Date(`${localDate(now, warehouse.timeZone)}T00:00:00Z`),
@@ -127,10 +153,10 @@ export class DocumentsService {
     if (count === 0) throw conflict('NOT_A_DRAFT', 'Only a draft can be deleted');
   }
 
-  async header(scope: AccessScope, id: string) {
+  async header(scope: AccessScope, id: string, access: Access = 'source') {
     const doc = await this.prisma.document.findUnique({ where: { id } });
     if (!doc) throw notFound('Document');
-    assertWarehouse(scope, doc.warehouseId);
+    assertAccess(scope, doc, access);
     return doc;
   }
 
@@ -140,7 +166,7 @@ export class DocumentsService {
       include: { ...summaryInclude, lines: { orderBy: { position: 'asc' }, include: { allocations: true } } },
     });
     if (!row) throw notFound('Document');
-    assertWarehouse(scope, row.warehouseId);
+    assertAccess(scope, row, 'read');
     const allocations = row.lines.flatMap((l) => l.allocations);
     const [products, cells, lots] = await Promise.all([
       this.catalog.productsByIds([...new Set(row.lines.map((l) => l.productId))]),
@@ -152,6 +178,8 @@ export class DocumentsService {
     const lot = new Map(lots.map((l) => [l.id, l]));
     return {
       ...toSummary(row),
+      discrepancy: row.type === 'TRANSFER' ? await this.discrepancyOf(id) : null,
+      reservedUntil: row.status === 'RESERVED' ? ((await this.ledger.reservedUntil(this.prisma, id))?.toISOString() ?? null) : null,
       lines: row.lines.map((line) => {
         const p = product.get(line.productId);
         const l = line.lotId ? lot.get(line.lotId) : undefined;
@@ -189,6 +217,34 @@ export class DocumentsService {
     };
   }
 
+  private async discrepancyOf(transferId: string): Promise<DocumentView['discrepancy']> {
+    const act = await this.prisma.document.findFirst({
+      where: { parentId: transferId, type: 'DISCREPANCY' },
+      include: { lines: { orderBy: { position: 'asc' } } },
+    });
+    if (!act) return null;
+    const lotIds = act.lines.map((l) => l.lotId!);
+    const [products, lots] = await Promise.all([
+      this.catalog.productsByIds([...new Set(act.lines.map((l) => l.productId))]),
+      this.ledger.lotsByIds(this.prisma, [...new Set(lotIds)]),
+    ]);
+    const product = new Map(products.map((p) => [p.id, p]));
+    const lot = new Map(lots.map((l) => [l.id, l]));
+    return {
+      id: act.id,
+      displayNumber: displayNumber(act.type, act.year, act.number),
+      lines: act.lines.map((l) => ({
+        productId: l.productId,
+        sku: product.get(l.productId)?.sku ?? '',
+        productName: product.get(l.productId)?.name ?? '',
+        unit: l.unit,
+        lotId: l.lotId!,
+        lotNumber: lot.get(l.lotId!)?.number ?? '',
+        qty: fmt(l.qty),
+      })),
+    };
+  }
+
   async list(scope: AccessScope, query: DocumentQuery): Promise<DocumentPage> {
     if (query.warehouseId) assertWarehouse(scope, query.warehouseId);
     const allowed = warehouseFilter(scope);
@@ -197,7 +253,14 @@ export class DocumentsService {
     const rows = await this.prisma.document.findMany({
       where: {
         AND: [
-          { warehouseId: query.warehouseId ?? (allowed ? { in: allowed } : undefined) },
+          query.warehouseId || allowed
+            ? {
+                OR: [
+                  { warehouseId: query.warehouseId ?? { in: allowed } },
+                  { targetWarehouseId: query.warehouseId ?? { in: allowed }, status: { not: 'DRAFT' } },
+                ],
+              }
+            : {},
           { type: query.type, status: query.status },
           query.from || query.to
             ? { date: { gte: query.from ? new Date(`${query.from}T00:00:00Z`) : undefined, lte: query.to ? new Date(`${query.to}T00:00:00Z`) : undefined } }

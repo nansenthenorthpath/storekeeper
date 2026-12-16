@@ -22,6 +22,11 @@ export class WarehouseView {
   @ApiProperty() timeZone: string;
 }
 
+export class WarehouseOption {
+  @ApiProperty() id: string;
+  @ApiProperty() name: string;
+}
+
 export class CreateWarehouseDto {
   @ApiProperty() @IsString() @MinLength(1) @MaxLength(120) name: string;
   @ApiProperty() @IsString() @MinLength(1) @MaxLength(300) address: string;

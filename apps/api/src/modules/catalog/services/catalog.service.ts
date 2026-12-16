@@ -47,6 +47,10 @@ export class CatalogService {
     });
   }
 
+  listDestinations(): Promise<Array<{ id: string; name: string }>> {
+    return this.prisma.warehouse.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
+  }
+
   async getWarehouse(id: string): Promise<WarehouseView> {
     const warehouse = await this.prisma.warehouse.findUnique({
       where: { id },

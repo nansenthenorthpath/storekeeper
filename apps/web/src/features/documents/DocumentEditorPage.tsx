@@ -18,6 +18,8 @@ import {
   DocumentType,
   DocumentView,
   postDocument,
+  reserveDocument,
+  shipDocument,
   submitDocument,
   STATUS_LABEL,
   TYPE_LABEL,
@@ -26,6 +28,11 @@ import {
 } from './api';
 import { documentSchema, FormValues, fromDocument, toLineInput } from './model/document-form';
 import { ManagerActions } from './ManagerActions';
+import { ReceivePanel } from './ReceivePanel';
+import { ReservationActions } from './ReservationActions';
+import { TargetWarehouseField } from './TargetWarehouseField';
+import { TransferDetails } from './TransferDetails';
+import { canReceive, targetError } from './model/transfer';
 import { lineProblemText } from './model/line-problem';
 import { scanIntoLines } from './model/scan-line';
 
@@ -62,6 +69,17 @@ function Available({ warehouseId, productId, unit, withExpired }: { warehouseId:
   return <span className="hint">доступно {formatQty(available)} {unitLabel(unit)}</span>;
 }
 
+const FAILED = {
+  save: 'Чернетку не збережено',
+  post: 'Документ не проведено',
+  submit: 'Списання не відправлено на погодження',
+  reserve: 'Товар не зарезервовано',
+  ship: 'Переміщення не відправлено',
+};
+
+const ACTIONS = { post: postDocument, submit: submitDocument, reserve: reserveDocument, ship: shipDocument };
+type Action = keyof typeof ACTIONS;
+
 interface CarriedProblem {
   status: number;
   code: string;
@@ -92,7 +110,10 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
   const [version, setVersion] = useState(document?.version ?? 0);
   const [lineErrors, setLineErrors] = useState<Record<number, string>>({});
   const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState<'save' | 'post' | 'submit' | 'delete' | null>(null);
+  const [failed, setFailed] = useState<string | undefined>((location.state as { failed?: string } | null)?.failed);
+  const [busy, setBusy] = useState<Action | 'save' | 'delete' | null>(null);
+  const [targetId, setTargetId] = useState('');
+  const [targetProblem, setTargetProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const canEdit = me.data?.role === 'STOREKEEPER';
 
@@ -171,16 +192,22 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
     const body = { comment: v.comment || undefined, reason: type === 'WRITE_OFF' ? v.reason : undefined, lines: v.lines.map(toLineInput) };
     const result = document
       ? await updateDocument(document.id, { ...body, version })
-      : await createDocument({ ...body, type: type as 'RECEIPT' | 'SHIPMENT' | 'CELL_MOVE' | 'WRITE_OFF', warehouseId });
+      : await createDocument({ ...body, type: type as 'RECEIPT' | 'SHIPMENT' | 'CELL_MOVE' | 'TRANSFER' | 'WRITE_OFF', warehouseId, targetWarehouseId: type === 'TRANSFER' ? targetId : undefined });
     setVersion(result.version);
     form.reset(fromDocument(result));
     client.setQueryData(documentKeys.one(result.id), result);
     return result;
   };
 
-  const run = (action: 'save' | 'post' | 'submit') =>
+  const run = (action: Action | 'save') =>
     form.handleSubmit(async (v) => {
+      if (type === 'TRANSFER' && !document) {
+        const problem = targetError(warehouseId, targetId);
+        setTargetProblem(problem);
+        if (problem) return;
+      }
       setBusy(action);
+      setFailed(FAILED[action]);
       setError(null);
       setLineErrors({});
       setSaved(false);
@@ -188,7 +215,7 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
       try {
         doc = await save(v);
         if (action !== 'save') {
-          const posted = await (action === 'post' ? postDocument(doc.id) : submitDocument(doc.id));
+          const posted = await ACTIONS[action](doc.id);
           client.setQueryData(documentKeys.one(posted.id), posted);
           await client.invalidateQueries({ queryKey: ['stock'] });
         } else {
@@ -199,7 +226,7 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
         if (document || !doc) applyProblems(problem, doc);
         else {
           leaving.current = true;
-          navigate(`/documents/${doc.id}`, { replace: true, state: { problem: carry(problem) } });
+          navigate(`/documents/${doc.id}`, { replace: true, state: { problem: carry(problem), failed: FAILED[action] } });
         }
         return;
       } finally {
@@ -250,17 +277,20 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
           </button>
         </div>
       ) : error ? (
-        <ErrorBanner error={error} />
+        <ErrorBanner error={error} failed={failed} />
       ) : (
         saved && <div className="banner banner-ok">Чернетку збережено</div>
       )}
       <div className="panel row">
         <label className="field">
-          Склад
+          {type === 'TRANSFER' ? 'Зі складу' : 'Склад'}
           <select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} disabled={Boolean(document) || !canEdit}>
             {warehouses.data?.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select>
         </label>
+        {type === 'TRANSFER' && (
+          <TargetWarehouseField sourceId={warehouseId} value={targetId} onChange={(id) => { setTargetId(id); setTargetProblem(null); }} document={document} disabled={!canEdit} error={targetProblem} />
+        )}
         <label className="field" style={{ flex: 1 }}>
           Коментар
           <input {...form.register('comment')} disabled={!canEdit} />
@@ -385,9 +415,20 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
               <button className="btn" type="button" onClick={() => run('save')} disabled={busy !== null || !warehouseId}>
                 {busy === 'save' ? 'Збереження…' : 'Зберегти чернетку'}
               </button>
-              <button className="btn btn-primary" type="button" onClick={() => run('post')} disabled={busy !== null || !warehouseId}>
-                {busy === 'post' ? 'Проведення…' : 'Провести'}
-              </button>
+              {type === 'SHIPMENT' && (
+                <button className="btn" type="button" onClick={() => run('reserve')} disabled={busy !== null || !warehouseId}>
+                  {busy === 'reserve' ? 'Резервування…' : 'Зарезервувати'}
+                </button>
+              )}
+              {type === 'TRANSFER' ? (
+                <button className="btn btn-primary" type="button" onClick={() => run('ship')} disabled={busy !== null || !warehouseId}>
+                  {busy === 'ship' ? 'Відправлення…' : 'Відправити'}
+                </button>
+              ) : (
+                <button className="btn btn-primary" type="button" onClick={() => run('post')} disabled={busy !== null || !warehouseId}>
+                  {busy === 'post' ? 'Проведення…' : 'Провести'}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -397,7 +438,8 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
 }
 
 function ReadOnly({ document }: { document: DocumentView }) {
-  const isManager = useMe().data?.role === 'MANAGER';
+  const me = useMe().data;
+  const isManager = me?.role === 'MANAGER';
   usePageTitle(`${TYPE_LABEL[document.type]} ${document.displayNumber}`);
   return (
     <>
@@ -415,6 +457,7 @@ function ReadOnly({ document }: { document: DocumentView }) {
           {document.postedAt ? ` · проведено ${new Date(document.postedAt).toLocaleString('uk-UA')}` : ''}
           {document.comment ? ` · ${document.comment}` : ''}
         </div>
+        <TransferDetails document={document} />
         {document.reason && <p>Причина списання: {document.reason}</p>}
         {document.approvedByName && <p>Погоджено: {document.approvedByName}, {new Date(document.approvedAt!).toLocaleString('uk-UA')}</p>}
         {document.status === 'CANCELLED' && document.cancelledAt && (
@@ -448,6 +491,8 @@ function ReadOnly({ document }: { document: DocumentView }) {
           </tbody>
         </table>
       </div>
+      {document.status === 'RESERVED' && me?.role === 'STOREKEEPER' && <ReservationActions document={document} />}
+      {canReceive(document, me) && <ReceivePanel key={document.id} document={document} />}
       {isManager && <ManagerActions document={document} />}
     </>
   );

@@ -8,6 +8,7 @@ import {
   CreateWarehouseDto,
   UpdateCellDto,
   UpdateWarehouseDto,
+  WarehouseOption,
   WarehouseView,
 } from '../dto/catalog.dto';
 import { CatalogService } from '../services/catalog.service';
@@ -22,6 +23,12 @@ export class WarehousesController {
   @ApiOkResponse({ type: [WarehouseView] })
   list(@Scope() scope: AccessScope): Promise<WarehouseView[]> {
     return this.catalog.listWarehouses(scope);
+  }
+
+  @Get('warehouses/destinations')
+  @ApiOkResponse({ type: [WarehouseOption] })
+  destinations(): Promise<WarehouseOption[]> {
+    return this.catalog.listDestinations();
   }
 
   @Roles('ADMIN')

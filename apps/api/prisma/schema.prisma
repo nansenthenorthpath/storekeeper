@@ -76,6 +76,9 @@ model User {
   approved     Document[]            @relation("approver")
   cancelled    Document[]            @relation("canceller")
 
+  shipped  Document[] @relation("shipper")
+  received Document[] @relation("receiver")
+
   @@map("users")
 }
 
@@ -193,6 +196,9 @@ model Document {
   cancelReason      String?         @map("cancel_reason")
   comment           String?
   parentId          String?         @map("parent_id") @db.Uuid
+  shippedAt         DateTime?       @map("shipped_at") @db.Timestamptz(6)
+  shippedBy         String?         @map("shipped_by") @db.Uuid
+  receivedBy        String?         @map("received_by") @db.Uuid
   version           Int             @default(1)
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   postedAt          DateTime?       @map("posted_at") @db.Timestamptz(6)
@@ -201,6 +207,8 @@ model Document {
   author            User            @relation("author", fields: [authorId], references: [id], onDelete: Restrict)
   approver          User?           @relation("approver", fields: [approvedBy], references: [id], onDelete: Restrict)
   canceller         User?           @relation("canceller", fields: [cancelledBy], references: [id], onDelete: Restrict)
+  shipper           User?           @relation("shipper", fields: [shippedBy], references: [id], onDelete: Restrict)
+  receiver          User?           @relation("receiver", fields: [receivedBy], references: [id], onDelete: Restrict)
   parent            Document?       @relation("children", fields: [parentId], references: [id], onDelete: Restrict)
   children          Document[]      @relation("children")
   lines             DocumentLine[]

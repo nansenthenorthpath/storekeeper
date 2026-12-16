@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/warehouses/destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarehousesController_destinations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/warehouses/{id}": {
         parameters: {
             query?: never;
@@ -324,6 +340,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/{id}/reserve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DocumentsController_reserve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DocumentsController_release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}/ship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DocumentsController_ship"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DocumentsController_receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents/{id}/submit": {
         parameters: {
             query?: never;
@@ -440,6 +520,10 @@ export interface components {
             address: string;
             timeZone: string;
         };
+        WarehouseOption: {
+            id: string;
+            name: string;
+        };
         CreateWarehouseDto: {
             name: string;
             address: string;
@@ -548,6 +632,13 @@ export interface components {
             status: "DRAFT" | "RESERVED" | "PENDING_APPROVAL" | "IN_TRANSIT" | "POSTED" | "CANCELLED";
             warehouseId: string;
             targetWarehouseId: string | null;
+            warehouseName: string;
+            targetWarehouseName: string | null;
+            /** @description The transfer a discrepancy act belongs to */
+            parentId: string | null;
+            shippedAt: string | null;
+            shippedByName: string | null;
+            receivedByName: string | null;
             number: number;
             displayNumber: string;
             date: string;
@@ -570,6 +661,21 @@ export interface components {
         DocumentPage: {
             items: components["schemas"]["DocumentSummary"][];
             nextCursor: string | null;
+        };
+        DiscrepancyLineView: {
+            productId: string;
+            sku: string;
+            productName: string;
+            /** @enum {string} */
+            unit: "PCS" | "KG";
+            lotId: string;
+            lotNumber: string;
+            qty: string;
+        };
+        DiscrepancyView: {
+            id: string;
+            displayNumber: string;
+            lines: components["schemas"]["DiscrepancyLineView"][];
         };
         AllocationView: {
             cellId: string;
@@ -608,6 +714,13 @@ export interface components {
             status: "DRAFT" | "RESERVED" | "PENDING_APPROVAL" | "IN_TRANSIT" | "POSTED" | "CANCELLED";
             warehouseId: string;
             targetWarehouseId: string | null;
+            warehouseName: string;
+            targetWarehouseName: string | null;
+            /** @description The transfer a discrepancy act belongs to */
+            parentId: string | null;
+            shippedAt: string | null;
+            shippedByName: string | null;
+            receivedByName: string | null;
             number: number;
             displayNumber: string;
             date: string;
@@ -626,6 +739,9 @@ export interface components {
             createdAt: string;
             postedAt: string | null;
             lineCount: number;
+            discrepancy: components["schemas"]["DiscrepancyView"] | null;
+            /** @description When the reservation ends by itself */
+            reservedUntil: string | null;
             lines: components["schemas"]["DocumentLineView"][];
         };
         DocumentLineInput: {
@@ -649,8 +765,10 @@ export interface components {
         };
         CreateDocumentDto: {
             /** @enum {string} */
-            type: "RECEIPT" | "SHIPMENT" | "CELL_MOVE" | "WRITE_OFF";
+            type: "RECEIPT" | "SHIPMENT" | "CELL_MOVE" | "TRANSFER" | "WRITE_OFF";
             warehouseId: string;
+            /** @description Required for a transfer */
+            targetWarehouseId?: string;
             comment?: string;
             /** @description Required for a write-off */
             reason?: string;
@@ -661,6 +779,19 @@ export interface components {
             comment?: string;
             reason?: string;
             lines?: components["schemas"]["DocumentLineInput"][];
+        };
+        ReceivedLotInput: {
+            lotId: string;
+            /** @description Required when qty is above zero */
+            cellId?: string;
+            /**
+             * @description Quantity that actually arrived
+             * @example 8
+             */
+            qty: string;
+        };
+        ReceiveTransferDto: {
+            lines: components["schemas"]["ReceivedLotInput"][];
         };
         RejectDocumentDto: {
             note: string;
@@ -900,6 +1031,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WarehouseView"];
+                };
+            };
+        };
+    };
+    WarehousesController_destinations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseOption"][];
                 };
             };
         };
@@ -1283,6 +1433,94 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
+    DocumentsController_reserve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
+    DocumentsController_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
+    DocumentsController_ship: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
+    DocumentsController_receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveTransferDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

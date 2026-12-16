@@ -23,6 +23,7 @@ export function ManagerActions({ document }: { document: DocumentView }) {
     },
   });
 
+  if (document.type === 'DISCREPANCY') return null;
   if (document.status !== 'PENDING_APPROVAL' && document.status !== 'POSTED') return null;
   const problems = action.error instanceof ApiError ? (action.error.details?.lines ?? []) : [];
   const open = (next: Ask) => {
