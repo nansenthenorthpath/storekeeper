@@ -6,6 +6,8 @@ export interface LineIssue {
   message: string;
   requested?: string;
   available?: string;
+  blocked?: string;
+  expired?: string;
 }
 
 export class PostingError extends AppError {

@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { ApiBearerAuth, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '../../../common/access-scope';
 import { Roles, Scope } from '../../../common/decorators';
-import { CreateDocumentDto, DocumentPage, DocumentQuery, DocumentView, UpdateDocumentDto } from '../dto/document.dto';
+import { CreateDocumentDto, DocumentPage, DocumentQuery, DocumentView, RejectDocumentDto, ReverseDocumentDto, UpdateDocumentDto } from '../dto/document.dto';
 import { DocumentsService } from '../services/documents.service';
 import { PostingService } from '../services/posting.service';
 
@@ -55,5 +55,37 @@ export class DocumentsController {
   @ApiOkResponse({ type: DocumentView })
   post(@Scope() scope: AccessScope, @Param('id', ParseUUIDPipe) id: string): Promise<DocumentView> {
     return this.posting.post(scope, id);
+  }
+
+  @Roles('STOREKEEPER')
+  @Post(':id/submit')
+  @HttpCode(200)
+  @ApiOkResponse({ type: DocumentView })
+  submit(@Scope() scope: AccessScope, @Param('id', ParseUUIDPipe) id: string): Promise<DocumentView> {
+    return this.posting.submit(scope, id);
+  }
+
+  @Roles('MANAGER')
+  @Post(':id/approve')
+  @HttpCode(200)
+  @ApiOkResponse({ type: DocumentView })
+  approve(@Scope() scope: AccessScope, @Param('id', ParseUUIDPipe) id: string): Promise<DocumentView> {
+    return this.posting.approve(scope, id);
+  }
+
+  @Roles('MANAGER')
+  @Post(':id/reject')
+  @HttpCode(200)
+  @ApiOkResponse({ type: DocumentView })
+  reject(@Scope() scope: AccessScope, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RejectDocumentDto): Promise<DocumentView> {
+    return this.posting.reject(scope, id, dto.note);
+  }
+
+  @Roles('MANAGER')
+  @Post(':id/reverse')
+  @HttpCode(200)
+  @ApiOkResponse({ type: DocumentView })
+  reverse(@Scope() scope: AccessScope, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReverseDocumentDto): Promise<DocumentView> {
+    return this.posting.reverse(scope, id, dto.reason);
   }
 }

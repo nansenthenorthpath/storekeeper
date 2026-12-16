@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { z } from 'zod';
 import { api, call } from '../../shared/api-client/client';
-import { session } from '../../shared/lib/session';
+import { returnPath, session } from '../../shared/lib/session';
+import { usePageTitle } from '../../shared/lib/use-page-title';
 import { ErrorBanner } from '../../shared/ui/ErrorBanner';
 import { DemoLogin } from './DemoLogin';
 import { useToken } from './use-session';
@@ -17,22 +18,23 @@ type Values = z.infer<typeof schema>;
 
 export function LoginPage() {
   const token = useToken();
-  const navigate = useNavigate();
+  const { state } = useLocation();
+  usePageTitle('Вхід');
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { email: '', password: '' } });
   const login = useMutation({
     mutationFn: (values: Values) => call(api.POST('/api/auth/login', { body: values })),
-    onSuccess: (result) => {
-      session.set(result.accessToken);
-      navigate('/', { replace: true });
-    },
+    onSuccess: (result) => session.set(result.accessToken),
   });
-  if (token) return <Navigate to="/" replace />;
+  if (token) return <Navigate to={returnPath(state)} replace />;
   const { errors } = form.formState;
   return (
     <div className="login">
       <div className="login-stack">
       <form className="panel" onSubmit={form.handleSubmit((values) => login.mutate(values))} noValidate>
         <h1>STOREKEEPER</h1>
+        {session.hasExpired() && !login.error && (
+          <div className="banner banner-warn" role="status">Сеанс завершився. Увійдіть знову, і ви повернетесь на ту саму сторінку.</div>
+        )}
         <ErrorBanner error={login.error} />
         <label className="field">
           Email

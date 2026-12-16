@@ -17,8 +17,14 @@ describe('errorText', () => {
     expect(errorText(new ApiError(401, 'INVALID_CREDENTIALS', 'Wrong email or password'))).toBe('Невірний email або пароль.');
   });
 
+  it('explains rate limiting and a server that is down, whatever the body says', () => {
+    expect(errorText(new ApiError(429, 'HTTP_ERROR', 'Too Many Requests'))).toBe('Забагато запитів. Зачекайте хвилину і спробуйте ще.');
+    expect(errorText(new ApiError(502, 'HTTP_ERROR', 'Bad Gateway'))).toBe('Сервер тимчасово недоступний. Спробуйте ще раз.');
+    expect(errorText(new ApiError(0, 'NETWORK', 'x'))).toBe('Немає зʼєднання з сервером.');
+  });
+
   it('falls back to the server message for unknown codes, and handles plain errors', () => {
-    expect(errorText(new ApiError(500, 'WHATEVER', 'Boom'))).toBe('Boom');
+    expect(errorText(new ApiError(418, 'WHATEVER', 'Boom'))).toBe('Boom');
     expect(errorText(new Error('Failed to fetch'))).toBe('Немає зʼєднання з сервером.');
   });
 });

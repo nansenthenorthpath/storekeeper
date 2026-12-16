@@ -17,6 +17,8 @@ const TEXT: Record<string, string> = {
   VALIDATION_FAILED: 'Перевірте заповнення полів.',
   CONSTRAINT_VIOLATION: 'Операцію відхилено: порушено правило обліку.',
   REFERENCE_VIOLATION: 'Запис використовується в інших даних.',
+  REASON_REQUIRED: 'Вкажіть причину списання.',
+  APPROVAL_NOT_REQUIRED: 'Це списання в межах ліміту, його можна провести одразу.',
   INVALID_TIME_ZONE: 'Невідомий часовий пояс.',
   TOO_MANY_REQUESTS: 'Забагато спроб. Зачекайте хвилину.',
   PAYLOAD_TOO_LARGE: 'Завеликий запит.',
@@ -29,7 +31,11 @@ export function errorText(error: unknown): string {
   if (error instanceof ApiError) {
     const lines = error.details?.lines?.length ?? 0;
     if (lines > 0) return `Документ не проведено: помилки в ${lines} ${lineWord(lines)}. Виправте позначені рядки.`;
-    return TEXT[error.code] ?? error.message;
+    if (error.code === 'NETWORK') return 'Немає зʼєднання з сервером.';
+    if (TEXT[error.code]) return TEXT[error.code]!;
+    if (error.status === 429) return 'Забагато запитів. Зачекайте хвилину і спробуйте ще.';
+    if (error.status >= 500) return 'Сервер тимчасово недоступний. Спробуйте ще раз.';
+    return error.message;
   }
   if (error instanceof TypeError || (error instanceof Error && error.message === 'Failed to fetch')) return 'Немає зʼєднання з сервером.';
   return error instanceof Error ? error.message : String(error);

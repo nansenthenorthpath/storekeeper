@@ -1,14 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Decimal } from 'decimal.js';
 import { AccessScope, assertWarehouse, warehouseFilter } from '../../../common/access-scope';
 import { dec, fmt } from '../../../common/decimal';
+import { CLOCK, Clock } from '../../../infra/clock/clock';
 import { PrismaService } from '../../../infra/database/prisma.service';
+import { isExpired } from '../domain/expiry';
 import { StockItemView, StockPage, StockQuery } from '../dto/stock.dto';
 
 @Injectable()
 export class StockService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
 
   async list(scope: AccessScope, query: StockQuery): Promise<StockPage> {
     if (query.warehouseId) assertWarehouse(scope, query.warehouseId);
@@ -33,7 +38,7 @@ export class StockService {
       this.prisma.warehouseProductStock.count({ where }),
       this.prisma.warehouseProductStock.findMany({
         where,
-        include: { product: true, warehouse: { select: { name: true } } },
+        include: { product: true, warehouse: { select: { name: true, timeZone: true } } },
         orderBy: [{ product: { sku: 'asc' } }, { warehouseId: 'asc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
@@ -45,13 +50,25 @@ export class StockService {
             OR: rows.map((r) => ({ warehouseId: r.warehouseId, productId: r.productId })),
             qty: { gt: 0 },
           },
-          include: { cell: { select: { code: true, kind: true } }, lot: true },
+          include: { cell: { select: { code: true, kind: true, isBlocked: true } }, lot: true },
         })
       : [];
+    const now = this.clock.now();
     const items: StockItemView[] = rows.map((row) => {
       const mine = balances.filter((b) => b.warehouseId === row.warehouseId && b.productId === row.productId);
       const storage = mine.filter((b) => b.cell.kind === 'STORAGE');
       const reserved = storage.reduce((sum, b) => sum.plus(dec(b.reserved)), new Decimal(0));
+      const lotExpired = (b: (typeof storage)[number]) =>
+        isExpired(b.lot.expiresOn ? b.lot.expiresOn.toISOString().slice(0, 10) : null, now, row.warehouse.timeZone);
+      let usable = new Decimal(0);
+      let blocked = new Decimal(0);
+      let expired = new Decimal(0);
+      for (const b of storage) {
+        const free = dec(b.qty).minus(dec(b.reserved));
+        if (b.cell.isBlocked) blocked = blocked.plus(free);
+        else if (lotExpired(b)) expired = expired.plus(free);
+        else usable = usable.plus(free);
+      }
       const inTransit = mine.filter((b) => b.cell.kind === 'TRANSIT').reduce((sum, b) => sum.plus(dec(b.qty)), new Decimal(0));
       return {
         warehouseId: row.warehouseId,
@@ -64,6 +81,9 @@ export class StockService {
         onHand: fmt(row.onHand),
         reserved: reserved.toFixed(),
         available: dec(row.onHand).minus(reserved).toFixed(),
+        usable: usable.toFixed(),
+        blocked: blocked.toFixed(),
+        expired: expired.toFixed(),
         inTransit: inTransit.toFixed(),
         minQty: fmt(row.minQty),
         lots: storage
@@ -79,6 +99,8 @@ export class StockService {
             qty: fmt(b.qty),
             reserved: fmt(b.reserved),
             available: dec(b.qty).minus(dec(b.reserved)).toFixed(),
+            cellBlocked: b.cell.isBlocked,
+            expired: lotExpired(b),
           })),
       };
     });

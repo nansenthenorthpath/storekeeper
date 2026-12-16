@@ -4,12 +4,14 @@ import { useSearchParams } from 'react-router-dom';
 import { api, call } from '../../shared/api-client/client';
 import { formatMoney, formatQty, unitLabel } from '../../shared/lib/quantity';
 import { useDebounced } from '../../shared/lib/use-debounced';
+import { usePageTitle } from '../../shared/lib/use-page-title';
 import { QueryState } from '../../shared/ui/QueryState';
 import { WarehouseSelect } from '../catalog';
 
 export const stockKeys = { list: (query: object) => ['stock', query] as const };
 
 export function StockPage() {
+  usePageTitle('Залишки');
   const [params, setParams] = useSearchParams();
   const warehouseId = params.get('warehouseId') ?? '';
   const page = Number(params.get('page') ?? '1');
@@ -67,7 +69,11 @@ export function StockPage() {
                     <td>{item.warehouseName}</td>
                     <td className="num">{formatQty(item.onHand)} {unitLabel(item.unit)}</td>
                     <td className="num">{formatQty(item.reserved)}</td>
-                    <td className="num"><strong>{formatQty(item.available)}</strong></td>
+                    <td className="num">
+                      <strong>{formatQty(item.available)}</strong>
+                      {item.blocked !== '0' && <div className="stock-note">з них заблоковано {formatQty(item.blocked)}</div>}
+                      {item.expired !== '0' && <div className="stock-note">з них прострочено {formatQty(item.expired)}</div>}
+                    </td>
                     <td className="num">{formatQty(item.inTransit)}</td>
                   </tr>
                   {open === key &&
@@ -75,7 +81,11 @@ export function StockPage() {
                       item.lots.map((lot) => (
                         <tr className="sub" key={`${lot.cellId}:${lot.lotId}`}>
                           <td className="mono">↳ {lot.cellCode}</td>
-                          <td>{lot.implicit ? 'без партії' : `партія ${lot.number}`}{lot.expiresOn ? ` · до ${new Date(lot.expiresOn).toLocaleDateString('uk-UA')}` : ''}</td>
+                          <td>
+                            {lot.implicit ? 'без партії' : `партія ${lot.number}`}{lot.expiresOn ? ` · до ${new Date(lot.expiresOn).toLocaleDateString('uk-UA')}` : ''}
+                            {lot.cellBlocked && <span className="badge badge-danger">комірка заблокована</span>}
+                            {lot.expired && <span className="badge badge-danger">прострочено</span>}
+                          </td>
                           <td className="hint">собівартість {formatMoney(lot.unitCost)} грн</td>
                           <td className="num">{formatQty(lot.qty)}</td>
                           <td className="num">{formatQty(lot.reserved)}</td>

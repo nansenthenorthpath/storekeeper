@@ -1,4 +1,4 @@
-import { formatMoney, formatQty, normalizeQty, qtyError } from './quantity';
+import { formatMoney, formatQty, normalizeQty, qtyError, addQty } from './quantity';
 
 describe('normalizeQty', () => {
   it('accepts a comma as the decimal separator', () => {
@@ -37,5 +37,13 @@ describe('formatting', () => {
 
   it('formats money with two decimals', () => {
     expect(formatMoney('10000')).toBe('10 000,00');
+  });
+});
+
+describe('addQty', () => {
+  it('adds decimal strings exactly', () => {
+    expect(addQty('0.1', '0.2')).toBe('0.3');
+    expect(addQty('5', '0')).toBe('5');
+    expect(addQty('1.999', '0.001')).toBe('2');
   });
 });

@@ -33,6 +33,16 @@ export interface OutboundLine {
   lotId?: string | null;
 }
 
+export interface MoveLine {
+  ref: string;
+  productId: string;
+  unit: Unit;
+  qty: Decimal;
+  fromCellId: string;
+  toCellId: string;
+  lotId?: string | null;
+}
+
 export interface ApplyRequest {
   documentId: string;
   warehouseId: string;
@@ -40,6 +50,15 @@ export interface ApplyRequest {
   category: MovementCategory;
   inbound: InboundLine[];
   outbound: OutboundLine[];
+  moves?: MoveLine[];
+}
+
+export interface ReversalBlocker {
+  cellId: string;
+  lotId: string;
+  code: 'INSUFFICIENT_STOCK' | 'CELL_BLOCKED';
+  requested?: string;
+  available?: string;
 }
 
 export interface LinePick {

@@ -11,6 +11,15 @@ export interface LineProblem {
   message: string;
   requested?: string;
   available?: string;
+  blocked?: string;
+  expired?: string;
+}
+
+export interface ApiErrorDetails {
+  lines?: LineProblem[];
+  fields?: Array<{ field: string; problems: string[] }>;
+  amount?: string;
+  limit?: string;
 }
 
 export class ApiError extends Error {
@@ -18,7 +27,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
-    readonly details?: { lines?: LineProblem[]; fields?: Array<{ field: string; problems: string[] }> },
+    readonly details?: ApiErrorDetails,
   ) {
     super(message);
   }
@@ -31,7 +40,7 @@ const auth: Middleware = {
     return request;
   },
   onResponse({ request, response }) {
-    if (response.status === 401 && !request.url.endsWith('/api/auth/login')) session.clear();
+    if (response.status === 401 && !request.url.endsWith('/api/auth/login')) session.expire();
     return response;
   },
 };

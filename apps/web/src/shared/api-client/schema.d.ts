@@ -324,6 +324,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DocumentsController_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DocumentsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DocumentsController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DocumentsController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -447,6 +511,8 @@ export interface components {
             qty: string;
             reserved: string;
             available: string;
+            cellBlocked: boolean;
+            expired: boolean;
         };
         StockItemView: {
             warehouseId: string;
@@ -460,6 +526,10 @@ export interface components {
             onHand: string;
             reserved: string;
             available: string;
+            /** @description Available now: not reserved, not expired, not in a blocked cell */
+            usable: string;
+            blocked: string;
+            expired: string;
             inTransit: string;
             minQty: string;
             lots: components["schemas"]["StockLotView"][];
@@ -484,6 +554,14 @@ export interface components {
             authorId: string;
             authorName: string;
             comment: string | null;
+            reason: string | null;
+            /** @description Why a manager sent the document back to draft */
+            reviewNote: string | null;
+            approvedByName: string | null;
+            approvedAt: string | null;
+            cancelReason: string | null;
+            cancelledByName: string | null;
+            cancelledAt: string | null;
             version: number;
             createdAt: string;
             postedAt: string | null;
@@ -513,6 +591,8 @@ export interface components {
             isBatch: boolean;
             cellId: string | null;
             cellCode: string | null;
+            targetCellId: string | null;
+            targetCellCode: string | null;
             lotId: string | null;
             lotNumber: string | null;
             expiresOn: string | null;
@@ -534,6 +614,14 @@ export interface components {
             authorId: string;
             authorName: string;
             comment: string | null;
+            reason: string | null;
+            /** @description Why a manager sent the document back to draft */
+            reviewNote: string | null;
+            approvedByName: string | null;
+            approvedAt: string | null;
+            cancelReason: string | null;
+            cancelledByName: string | null;
+            cancelledAt: string | null;
             version: number;
             createdAt: string;
             postedAt: string | null;
@@ -543,6 +631,7 @@ export interface components {
         DocumentLineInput: {
             productId: string;
             cellId?: string | null;
+            targetCellId?: string | null;
             lotId?: string | null;
             lotNumber?: string | null;
             /** @example 2027-03-01 */
@@ -560,15 +649,24 @@ export interface components {
         };
         CreateDocumentDto: {
             /** @enum {string} */
-            type: "RECEIPT" | "SHIPMENT";
+            type: "RECEIPT" | "SHIPMENT" | "CELL_MOVE" | "WRITE_OFF";
             warehouseId: string;
             comment?: string;
+            /** @description Required for a write-off */
+            reason?: string;
             lines: components["schemas"]["DocumentLineInput"][];
         };
         UpdateDocumentDto: {
             version: number;
             comment?: string;
+            reason?: string;
             lines?: components["schemas"]["DocumentLineInput"][];
+        };
+        RejectDocumentDto: {
+            note: string;
+        };
+        ReverseDocumentDto: {
+            reason: string;
         };
     };
     responses: never;
@@ -1185,6 +1283,98 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
+    DocumentsController_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
+    DocumentsController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
+    DocumentsController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectDocumentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentView"];
+                };
+            };
+        };
+    };
+    DocumentsController_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseDocumentDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

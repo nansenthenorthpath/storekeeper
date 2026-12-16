@@ -124,6 +124,17 @@ export async function world(ctx: TestContext, timeZone = 'Europe/Kyiv'): Promise
   };
 }
 
+export async function blockCell(ctx: TestContext, cellId: string, isBlocked = true): Promise<void> {
+  await ok(ctx.http.patch(`/api/cells/${cellId}`).set(bearer(ctx.adminToken)).send({ isBlocked }), 200);
+}
+
+export async function expireLot(owner: PrismaClient, lotId: string): Promise<void> {
+  await owner.$transaction([
+    owner.$executeRaw`SET LOCAL session_replication_role = replica`,
+    owner.$executeRaw`UPDATE lots SET expires_on = DATE '2000-01-01' WHERE id = ${lotId}::uuid`,
+  ]);
+}
+
 export async function ledgerMismatches(owner: PrismaClient): Promise<number> {
   const rows = await owner.$queryRaw<Array<{ n: bigint }>>`
     SELECT count(*) AS n FROM (
