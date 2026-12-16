@@ -1,10 +1,12 @@
 import { Link, useSearchParams } from 'react-router-dom';
+import { usePageTitle } from '../../shared/lib/use-page-title';
 import { QueryState } from '../../shared/ui/QueryState';
 import { useMe } from '../auth';
 import { useWarehouses, WarehouseSelect } from '../catalog';
 import { DocumentFilters, DocumentStatus, DocumentType, STATUS_LABEL, TYPE_LABEL, useDocuments } from './api';
 
 export function DocumentsPage() {
+  usePageTitle('Документи');
   const me = useMe();
   const warehouses = useWarehouses();
   const [params, setParams] = useSearchParams();
@@ -34,6 +36,8 @@ export function DocumentsPage() {
           <>
             <Link className="btn btn-primary" to={`/documents/new?type=RECEIPT&warehouseId=${newFor}`}>+ Надходження</Link>
             <Link className="btn btn-primary" to={`/documents/new?type=SHIPMENT&warehouseId=${newFor}`}>+ Відвантаження</Link>
+            <Link className="btn" to={`/documents/new?type=CELL_MOVE&warehouseId=${newFor}`}>+ Переміщення</Link>
+            <Link className="btn" to={`/documents/new?type=WRITE_OFF&warehouseId=${newFor}`}>+ Списання</Link>
           </>
         )}
       </div>

@@ -18,3 +18,14 @@ export function qtyError(input: string, unit: Unit): string | null {
 export const formatQty = (value: string | number): string => qtyFormat.format(Number(value));
 export const formatMoney = (value: string | number): string => moneyFormat.format(Number(value));
 export const unitLabel = (unit: Unit): string => (unit === 'KG' ? 'кг' : 'шт');
+
+const toThousandths = (value: string): bigint => {
+  const [whole = '0', fraction = ''] = value.split('.');
+  return BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, '0'));
+};
+
+export function addQty(a: string, b: string): string {
+  const sum = toThousandths(a) + toThousandths(b);
+  const rest = (sum % 1000n).toString().padStart(3, '0').replace(/0+$/, '');
+  return rest ? `${sum / 1000n}.${rest}` : `${sum / 1000n}`;
+}

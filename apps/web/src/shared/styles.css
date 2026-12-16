@@ -84,3 +84,11 @@ tr.line-error td { background: var(--danger-bg); }
 .demo h2 { margin-top: 0; }
 .demo-role { display: grid; gap: 0.4rem; padding: 0.6rem 0; border-top: 1px solid var(--line); }
 .demo-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+textarea { font: inherit; padding: 0.4rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; resize: vertical; width: 100%; box-sizing: border-box; }
+.stock-note { font-size: 0.75rem; color: #b42318; }
+.badge-danger { background: #fdecea; color: #9b1c12; margin-left: 0.4rem; }
+.banner-warn { background: #fff4e0; color: #7a4a04; border: 1px solid #f0d9ab; }
+.banner ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+.skip-link { position: absolute; left: 0.5rem; top: -3rem; background: #fff; padding: 0.4rem 0.75rem; border-radius: 6px; z-index: 10; }
+.skip-link:focus { top: 0.5rem; }
+main:focus { outline: none; }

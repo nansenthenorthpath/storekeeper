@@ -62,4 +62,8 @@ export const createDocument = (body: Schemas['CreateDocumentDto']) => call(api.P
 export const updateDocument = (id: string, body: Schemas['UpdateDocumentDto']) =>
   call(api.PATCH('/api/documents/{id}', { params: { path: { id } }, body }));
 export const postDocument = (id: string) => call(api.POST('/api/documents/{id}/post', { params: { path: { id } } }));
+export const submitDocument = (id: string) => call(api.POST('/api/documents/{id}/submit', { params: { path: { id } } }));
+export const approveDocument = (id: string) => call(api.POST('/api/documents/{id}/approve', { params: { path: { id } } }));
+export const rejectDocument = (id: string, note: string) => call(api.POST('/api/documents/{id}/reject', { params: { path: { id } }, body: { note } }));
+export const reverseDocument = (id: string, reason: string) => call(api.POST('/api/documents/{id}/reverse', { params: { path: { id } }, body: { reason } }));
 export const deleteDocument = (id: string) => call(api.DELETE('/api/documents/{id}', { params: { path: { id } } }));

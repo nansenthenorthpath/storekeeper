@@ -1,10 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError, call } from '../../shared/api-client/client';
-import { formatMoney, formatQty, unitLabel } from '../../shared/lib/quantity';
+import { addQty, formatMoney, formatQty, unitLabel } from '../../shared/lib/quantity';
+import { session } from '../../shared/lib/session';
+import { usePageTitle } from '../../shared/lib/use-page-title';
 import { ErrorBanner } from '../../shared/ui/ErrorBanner';
 import { QueryState } from '../../shared/ui/QueryState';
 import { useMe } from '../auth';
@@ -16,12 +18,15 @@ import {
   DocumentType,
   DocumentView,
   postDocument,
+  submitDocument,
   STATUS_LABEL,
   TYPE_LABEL,
   updateDocument,
   useDocument,
 } from './api';
 import { documentSchema, FormValues, fromDocument, toLineInput } from './model/document-form';
+import { ManagerActions } from './ManagerActions';
+import { lineProblemText } from './model/line-problem';
 import { scanIntoLines } from './model/scan-line';
 
 export function DocumentEditorPage() {
@@ -44,14 +49,15 @@ export function DocumentEditorPage() {
   );
 }
 
-function Available({ warehouseId, productId, unit }: { warehouseId: string; productId: string; unit: 'PCS' | 'KG' }) {
+function Available({ warehouseId, productId, unit, withExpired }: { warehouseId: string; productId: string; unit: 'PCS' | 'KG'; withExpired: boolean }) {
   const stock = useQuery({
     queryKey: ['stock', { warehouseId, productId }],
     queryFn: () => call(api.GET('/api/stock', { params: { query: { warehouseId, productId } } })),
     enabled: Boolean(warehouseId && productId),
     staleTime: 10_000,
   });
-  const available = stock.data?.items[0]?.available ?? '0';
+  const item = stock.data?.items[0];
+  const available = item ? (withExpired ? addQty(item.usable, item.expired) : item.usable) : '0';
   if (stock.isLoading) return <span className="hint">…</span>;
   return <span className="hint">доступно {formatQty(available)} {unitLabel(unit)}</span>;
 }
@@ -86,16 +92,32 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
   const [version, setVersion] = useState(document?.version ?? 0);
   const [lineErrors, setLineErrors] = useState<Record<number, string>>({});
   const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState<'save' | 'post' | 'delete' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'post' | 'submit' | 'delete' | null>(null);
   const [saved, setSaved] = useState(false);
   const canEdit = me.data?.role === 'STOREKEEPER';
 
   const form = useForm<FormValues>({
     resolver: zodResolver(documentSchema(type)),
-    defaultValues: document ? fromDocument(document) : { comment: '', lines: [] },
+    defaultValues: document ? fromDocument(document) : { comment: '', reason: '', lines: [] },
   });
   const lines = useFieldArray({ control: form.control, name: 'lines' });
   const values = form.watch('lines');
+  usePageTitle(document ? `${TYPE_LABEL[type]} ${document.displayNumber}` : TYPE_LABEL[type]);
+
+  const leaving = useRef(false);
+  const dirty = form.formState.isDirty;
+  const blocker = useBlocker(({ nextLocation }) => dirty && !leaving.current && session.token() !== null && nextLocation.pathname !== '/login');
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    if (window.confirm('Є незбережені зміни. Покинути сторінку без збереження?')) blocker.proceed();
+    else blocker.reset();
+  }, [blocker]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   useEffect(() => {
     if (!warehouseId && me.data?.warehouseIds[0]) setWarehouseId(me.data.warehouseIds[0]);
@@ -123,6 +145,7 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
         unit: product.unit,
         isBatch: product.isBatch,
         cellId: type === 'RECEIPT' ? (storageCells[0]?.id ?? '') : '',
+        targetCellId: '',
         lotNumber: '',
         expiresOn: '',
         qty: result.qty,
@@ -139,26 +162,23 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
     for (const line of problem.details.lines) {
       const index = line.index ?? doc?.lines.findIndex((l) => l.id === line.lineId) ?? -1;
       if (index < 0) continue;
-      next[index] =
-        line.code === 'INSUFFICIENT_STOCK'
-          ? `Не вистачає: потрібно ${formatQty(line.requested ?? '0')}, доступно ${formatQty(line.available ?? '0')}`
-          : line.message;
+      next[index] = lineProblemText(line);
     }
     setLineErrors(next);
   };
 
   const save = async (v: FormValues): Promise<DocumentView> => {
-    const body = { comment: v.comment || undefined, lines: v.lines.map(toLineInput) };
+    const body = { comment: v.comment || undefined, reason: type === 'WRITE_OFF' ? v.reason : undefined, lines: v.lines.map(toLineInput) };
     const result = document
       ? await updateDocument(document.id, { ...body, version })
-      : await createDocument({ ...body, type: type as 'RECEIPT' | 'SHIPMENT', warehouseId });
+      : await createDocument({ ...body, type: type as 'RECEIPT' | 'SHIPMENT' | 'CELL_MOVE' | 'WRITE_OFF', warehouseId });
     setVersion(result.version);
     form.reset(fromDocument(result));
     client.setQueryData(documentKeys.one(result.id), result);
     return result;
   };
 
-  const run = (action: 'save' | 'post') =>
+  const run = (action: 'save' | 'post' | 'submit') =>
     form.handleSubmit(async (v) => {
       setBusy(action);
       setError(null);
@@ -167,8 +187,8 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
       let doc: DocumentView | undefined;
       try {
         doc = await save(v);
-        if (action === 'post') {
-          const posted = await postDocument(doc.id);
+        if (action !== 'save') {
+          const posted = await (action === 'post' ? postDocument(doc.id) : submitDocument(doc.id));
           client.setQueryData(documentKeys.one(posted.id), posted);
           await client.invalidateQueries({ queryKey: ['stock'] });
         } else {
@@ -177,12 +197,18 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
         await client.invalidateQueries({ queryKey: documentKeys.all, refetchType: 'none' });
       } catch (problem) {
         if (document || !doc) applyProblems(problem, doc);
-        else navigate(`/documents/${doc.id}`, { replace: true, state: { problem: carry(problem) } });
+        else {
+          leaving.current = true;
+          navigate(`/documents/${doc.id}`, { replace: true, state: { problem: carry(problem) } });
+        }
         return;
       } finally {
         setBusy(null);
       }
-      if (!document && doc) navigate(`/documents/${doc.id}`, { replace: true });
+      if (!document && doc) {
+        leaving.current = true;
+        navigate(`/documents/${doc.id}`, { replace: true });
+      }
     })();
 
   const remove = async () => {
@@ -190,6 +216,7 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
     setBusy('delete');
     try {
       await deleteDocument(document.id);
+      leaving.current = true;
       await client.invalidateQueries({ queryKey: documentKeys.all });
       navigate('/documents');
     } catch (problem) {
@@ -211,7 +238,22 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
         <span className="spacer" />
         <Link to="/documents">← До списку</Link>
       </div>
-      {error ? <ErrorBanner error={error} /> : saved && <div className="banner banner-ok">Чернетку збережено</div>}
+      {document?.reviewNote && <div className="banner banner-warn">Менеджер повернув списання: {document.reviewNote}</div>}
+      {error instanceof ApiError && error.code === 'APPROVAL_REQUIRED' ? (
+        <div className="banner banner-warn row" role="alert">
+          <span>
+            Собівартість списання {formatMoney(error.details?.amount ?? '0')} грн. Понад {formatMoney(error.details?.limit ?? '0')} грн потрібне погодження менеджера.
+          </span>
+          <span className="spacer" />
+          <button className="btn btn-primary" type="button" onClick={() => run('submit')} disabled={busy !== null}>
+            {busy === 'submit' ? 'Надсилання…' : 'Відправити на погодження'}
+          </button>
+        </div>
+      ) : error ? (
+        <ErrorBanner error={error} />
+      ) : (
+        saved && <div className="banner banner-ok">Чернетку збережено</div>
+      )}
       <div className="panel row">
         <label className="field">
           Склад
@@ -223,6 +265,13 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
           Коментар
           <input {...form.register('comment')} disabled={!canEdit} />
         </label>
+        {type === 'WRITE_OFF' && (
+          <label className="field" style={{ flex: 1 }}>
+            Причина списання
+            <input {...form.register('reason')} placeholder="бій, псування, прострочення…" aria-invalid={Boolean(errors.reason)} disabled={!canEdit} />
+            {errors.reason && <span className="line-message">{errors.reason.message}</span>}
+          </label>
+        )}
       </div>
       <div className="panel">
         {canEdit && <ProductSearch onPick={addProduct} />}
@@ -234,6 +283,7 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
             <tr>
               <th>#</th><th>Товар</th><th>{type === 'RECEIPT' ? 'Комірка' : 'Звідки'}</th>
               {type === 'RECEIPT' && <th>Партія / термін</th>}
+              {type === 'CELL_MOVE' && <th>Куди</th>}
               <th className="num">Кількість</th><th className="num">Ціна, грн</th><th />
             </tr>
           </thead>
@@ -262,10 +312,10 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
                     ) : (
                       <>
                         <select aria-label={`Звідки, рядок ${index + 1}`} {...form.register(`lines.${index}.cellId`)} disabled={!canEdit}>
-                          <option value="">авто (FEFO)</option>
-                          {storageCells.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+                          <option value="">{type === 'CELL_MOVE' ? '—' : 'авто (FEFO)'}</option>
+                          {storageCells.map((c) => <option key={c.id} value={c.id}>{c.code}{c.isBlocked ? ' (заблокована)' : ''}</option>)}
                         </select>
-                        {line && <div><Available warehouseId={warehouseId} productId={line.productId} unit={line.unit} /></div>}
+                        {line && type !== 'CELL_MOVE' && <div><Available warehouseId={warehouseId} productId={line.productId} unit={line.unit} withExpired={type === 'WRITE_OFF'} /></div>}
                       </>
                     )}
                     {lineError?.cellId && <div className="line-message">{lineError.cellId.message}</div>}
@@ -280,6 +330,15 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
                       ) : (
                         <span className="hint">—</span>
                       )}
+                    </td>
+                  )}
+                  {type === 'CELL_MOVE' && (
+                    <td>
+                      <select aria-label={`Куди, рядок ${index + 1}`} {...form.register(`lines.${index}.targetCellId`)} aria-invalid={Boolean(lineError?.targetCellId)} disabled={!canEdit}>
+                        <option value="">—</option>
+                        {storageCells.map((c) => <option key={c.id} value={c.id}>{c.code}{c.isBlocked ? ' (заблокована)' : ''}</option>)}
+                      </select>
+                      {lineError?.targetCellId && <div className="line-message">{lineError.targetCellId.message}</div>}
                     </td>
                   )}
                   <td className="num">
@@ -338,6 +397,8 @@ function Editor({ type, warehouseId: initialWarehouse, document }: EditorProps) 
 }
 
 function ReadOnly({ document }: { document: DocumentView }) {
+  const isManager = useMe().data?.role === 'MANAGER';
+  usePageTitle(`${TYPE_LABEL[document.type]} ${document.displayNumber}`);
   return (
     <>
       <div className="row">
@@ -354,6 +415,13 @@ function ReadOnly({ document }: { document: DocumentView }) {
           {document.postedAt ? ` · проведено ${new Date(document.postedAt).toLocaleString('uk-UA')}` : ''}
           {document.comment ? ` · ${document.comment}` : ''}
         </div>
+        {document.reason && <p>Причина списання: {document.reason}</p>}
+        {document.approvedByName && <p>Погоджено: {document.approvedByName}, {new Date(document.approvedAt!).toLocaleString('uk-UA')}</p>}
+        {document.status === 'CANCELLED' && document.cancelledAt && (
+          <div className="banner banner-warn" style={{ marginTop: '0.75rem', marginBottom: 0 }}>
+            Сторновано {new Date(document.cancelledAt).toLocaleString('uk-UA')} ({document.cancelledByName}): {document.cancelReason}
+          </div>
+        )}
         <table style={{ marginTop: '0.75rem' }}>
           <thead>
             <tr><th>#</th><th>Товар</th><th>Комірка · партія</th><th className="num">Кількість</th><th className="num">Ціна, грн</th></tr>
@@ -364,6 +432,7 @@ function ReadOnly({ document }: { document: DocumentView }) {
                 <td>{line.position + 1}</td>
                 <td><div className="mono">{line.sku}</div>{line.productName}</td>
                 <td>
+                  {line.targetCellCode && <div>→ <span className="mono">{line.targetCellCode}</span></div>}
                   {line.allocations.map((a) => (
                     <div key={`${a.cellId}:${a.lotId}`}>
                       <span className="mono">{a.cellCode}</span> · {a.lotNumber}
@@ -379,6 +448,7 @@ function ReadOnly({ document }: { document: DocumentView }) {
           </tbody>
         </table>
       </div>
+      {isManager && <ManagerActions document={document} />}
     </>
   );
 }
